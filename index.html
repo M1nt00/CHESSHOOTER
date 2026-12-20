@@ -56,6 +56,7 @@ const CHIP = 3;         // 조각 한 변의 도트 수
 const TURN_MS = 140;   // 방향 전환 시 권총이 도는 시간
 const TURN_OVER = 1.7; // 목표를 지나치는 정도 (0이면 안 지나침, 1.7이면 돈 각도의 약 10%)
 const HURT_MS = 400;   // 맞았을 때 깜빡이는 시간
+const INVUL_MS = 1000; // 플레이어가 맞은 뒤 다시 맞지 않는 시간 (그동안 깜빡인다)
 let MAX_HP = 3;      // 플레이어의 최대 체력 (강화로 늘어난다)
 const FOE_HP = 2;    // 적 폰의 최대 체력
 // 체력 하트. k 외곽선, h 하이라이트, r 몸통, d 그늘 (빛은 왼쪽 위)
@@ -327,7 +328,8 @@ function bossUpdate(dt) {
 }
 
 function hitPlayer() { // 하트 하나를 잃는다. 다 잃으면 폰과 권총 두 자루가 함께 부서진다
-  p.hurt = HURT_MS;
+  if (p.hurt > 0) return; // 맞은 직후에는 무적
+  p.hurt = INVUL_MS;
   if (--p.hp > 0) return;
   shatter(promo > 0 ? queenImg : pawn, p);
   promo = 0;
@@ -711,7 +713,6 @@ function foeUpdate(f, dt) {
 
 onkeydown = (e) => {
   if (mode !== "play") { if (!e.repeat && (e.code === "Enter" || e.code === "Space")) advance(); return; } // Alt 같은 다른 키로는 넘어가지 않는다
-  if (e.code === "Enter") return reset();
   if (dead > 0) return;
   if (e.code === "KeyN" && e.shiftKey) { heal = false; depth++; return newRoom(); }
   if (pick) return; // 카드를 고르는 동안은 멈춰 있다
