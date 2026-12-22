@@ -20,21 +20,21 @@
 위에서 아래로 이렇게 놓여 있다. 괄호 안은 찾을 때 쓸 이름이다.
 
 1. **상수** (`const T = 16` 부터): 이동, 적 여섯 종의 수치(`ENEMY_MS`, `ROOK_*`, `KNIGHT_*`, `BISHOP_*`, `KING_*`, `QUEEN_*`), 예고(`TELE_*`), 하트 도트(`HEART`), 탄창·장전
-2. **강화 카드** (`const UPS`): 카드 목록, `rollCrit`, `resetUps`, `choose`
+2. **강화 카드** (`const UPS`): 카드 목록, `rollCrit`(치명타 굴림, 첫 발은 `sure`), 번개 빌드의 값(`chain`, `chainN`, `volt`, `sky`, `skyT`, `overload`, `storm`, `wrath`, `arcs`)과 급소(`weak`), `resetUps`, `choose`
 3. **방과 화면 상수** (`PAD`, `VIEW`, `SIZE`, `FOE_AREA`, `WAVE_AREA`, `OBST` …)
 4. **그림 읽기** (`const img`, `pawn`, `foeRook` …, `pic(f)`: 적 종류 → 그림)
 5. **기본 도우미와 상태 변수** (`unit`, `at`, `foeAt`, `let p, foes`, `depth`, `waves`, `spawns`, `obstacles`, `grid`, `shot`, `tracers`, `beams`, `bolts` …)
 6. **회복 방** (`HEAL_EVERY`, `grail`, `GRAIL`)
 7. **보스 상수** (`BOSS_*`, `handImg`, `SFX`/`sfx`, `DEEP_*`, `TENT_*`, `EYE_*`, `tentImg`, `eyeImg`, `newDeep`, `lastBoss`, `DIE_MS`, `let boss`, `bossAt`)
 8. **플레이어 상태** (`tremor`, `shake`, `dead`, `promo`, `ammo`, `reload` …), `doorX`, `blocked`, `freeCell`, `breakCrate`
-9. **특수 능력** (`whiteOf`, `useSkill`)
+9. **특수 능력** (`whiteOf`, `useSkill`, `promoBurst` 등장 충격파, 그림은 `drawBurst`. 처치 연장은 `hurtFoe` 안에 있다). **전용 강화**는 강화 카드 옆의 `MASTERY[말]`(조건), `tally`(기록, localStorage `chesshooter.pawn`), `record`(기록과 해금 알림), `mastered`. `resetUps`가 폰의 `crowned`/`under`/`rage`, 나이트의 `fork`/`smother`/`tour`를 켠다. `record`는 고른 말의 조건만 기록한다. 아이콘 `MASTER_ICONS[말]`는 `MASTERY`와 같은 순서. **나이트**: 고른 말은 `hero`, 말마다 다른 수치는 `resetUps`. `knightly()`가 참인 곳만 폰과 다르게 돈다. `aim`(겨눈 칸), `shells`(나는 유탄), `leapStart`/`leapLand`/`leapTo`, `combo`(다시 뛸 수 있는 시간), `stepKnight`(매 프레임 진행), 그림은 `me`, `drawLauncher`, `drawShell`
 10. **보스 로직** (`hurtBoss`, 심연: `deepAt` `cutImg` `tentBreak` `hurtDeep` `deepUpdate` `inPool` `drawPool` `inkDrop` `inkFly` `eyeAt` `beamWarn`(경고 띠) `fanEnd` `beamEnd` `beamBody`(끝이 둥근 레이저) `drawDeepFloor` `ring` `drawRipple` `drawDeepTop`, 손: `bossAttack`, 공통: `bossUpdate`)
-11. **피격과 카메라** (`hitPlayer`, `camAxis`, `camGoal`, `fit`)
+11. **피격과 카메라** (`hitPlayer(n)`, `dmg`(정예면 2), `camAxis`, `camGoal`, `fit`)
 12. **방 만들기** (`spawnWave`, `spawnFoes`, `placeObstacles`, `newRoom`)
 13. **화면 전환** (`ONLY`, `BOSS_PICK`, `mode`, `setMode`, `advance`, `stepTrans`, `START`, `reset`) → 여기서 `reset()`이 한 번 실행된다
-14. **움직임과 적 AI** (`shatter`, `blink`, `tryMove`, `diags`, `pathDist`, `foeAct`, `rookAct`/`charge`/`ram`, `puff`, `jump`, `knightAct`/`pounce`, `bishopAct`/`shootBolt`/`stepBolts`, `kingAct`/`slash`/`kingCall`/`killCalled`, `lineCells`, `queenAct`/`queenVolley`, `KIND`, `stun`, `lunge`, `foeUpdate`)
+14. **움직임과 적 AI** (`shatter`, `blink`, `tryMove`, `embers`(불티), `diags`, `pathDist`, `foeAct`, `rookAct`/`charge`/`ram`, `puff`, `jump`, `knightAct`/`pounce`, `bishopAct`/`shootBolt`/`stepBolts`, `kingAct`/`slash`/`kingCall`/`killCalled`, `lineCells`, `queenAct`/`queenVolley`, `KIND`, `stun`, `lunge`, `foeUpdate`)
 15. **입력** (`onkeydown`, `onmousemove`, `onmousedown` …)
-16. **그리기 도우미** (`FONT`, `drawText`, `drawMark`, `titleBg`, `drawBolt`, `plate`, 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`, `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
+16. **그리기 도우미** (`FONT`, `drawText`, `critFx`/`blade`(치명타), `drawArc`/`drawStorm`(벼락, 바닥 층)/`wire`(번개), `drawMark`, `titleBg`, `drawBolt`, `plate`, 결과 화면(`drawResult`, 시간표와 창 크기 `resultPlan`, 이번 판 기록 `slain`/`runFrom`, 건너뛰기 `resultSkip`), 말 고르는 창(`drawSelect`, 가운데 말의 움직임 `drawPick`, 상태 `swap`/`stuck`/`perch`, `slotBox`, `overSlot`, `drawStart`), 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`(정예 카드는 `elite`, `prismCard`, `prismBurst` 등 `prism…`), `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
 17. **`update(dt)`**: 한 프레임의 게임 진행
 18. **`frame(now)`**: 한 프레임 그리기. 마지막 줄 `requestAnimationFrame(frame)`
 
@@ -49,7 +49,7 @@
 ## 좌표
 
 - 칸 `(x, y)`의 가운데 도트: `x*T + T/2, y*T + T/2 - LIFT` (`T` 16, `LIFT` 2).
-- 판 왼쪽 위가 원점. 판 밖은 음수나 `room.cols` 이상의 칸. 문은 `(doorX(), -1)`.
+- 판 왼쪽 위가 원점. 판 밖은 음수나 `room.cols` 이상의 칸. 문은 `(gates의 x, -1)`, 가운데 문이 `doorX()`.
 - 화면 도트 → 판 도트: `cam.x`, `cam.y`를 더하고 위 여백 `PAD`를 뺀다.
 
 ## 자료 모양
@@ -70,14 +70,14 @@
 **수치 바꾸기**: 맨 위 상수만 고친다. `docs/DESIGN.md`의 같은 수치도 고친다.
 
 **강화 카드 추가**
-1. `UPS`에 `{ name, desc, max, lv: 0, apply(), tip() }` 한 줄
+1. `UPS`에 `{ name, desc, max, lv: 0, apply(), tip() }` 한 줄. 조건이 있는 카드는 `need()`를 더하면 참일 때만 뽑힌다 (치명타 빌드는 `canCrit`). 총알이 칸에 닿으면 `hitCells(칸들, 확정 치명타)`가 치명타·연쇄·파급까지 처리한다(폰, 프로모션, 유탄 공통). 피해는 `hurtFoe`를 거친다 (처치, 흡혈 포함). 총이 아닌 피해는 `targetsNear`(보스까지 가까운 순)로 고르고 `zap`으로 준다(`chainFrom`, `skyStrike`, `smite`, `promoBurst`가 이렇게 한다. 세 번째 값이 참이면 과부하 없이도 기절시킨다). 치명타를 굴릴 때는 `rollCrit`에 맞는 상대를 넘기고, 2 이상이면 `smite`(천벌)를 부른다. 처치 뒤 효과는 `spread`처럼 그 결과를 보고 붙인다. 이름은 카드 폭(68도트) 안에 들어가야 한다
 2. **`UP_ICONS`의 같은 순서 자리에 아이콘 함수** (빠뜨리면 뒤 카드의 아이콘이 밀린다. 수가 다르면 콘솔에 경고가 뜬다)
 3. 값을 담는 변수는 `reset()`보다 위에 선언하고, `resetUps()`에서 초기화
 4. `docs/DESIGN.md` 7절의 표
 
 **적 추가**
-1. 상수(`XXX_MS`, `XXX_HP`, `XXX_FROM`, `XXX_SHARE`)와 그림(`img(...)`, `pic`의 표)
-2. `xxxAct(f)` 함수와 `KIND`에 한 줄
+1. 상수(`XXX_MS`, `XXX_HP`, `XXX_FROM`, `XXX_SHARE`)와 그림(`img(...)`, `pic`의 표). 정예는 따로 만들 것이 없다: `spawns`에 `elite: true`를 넣으면 `FURY` 배수와 `furyOf` 그림이 붙는다. 플레이어를 때릴 때는 `hitPlayer(dmg(f))`로 부른다
+2. `xxxAct(f)` 함수와 `KIND`에 한 줄 (`from`은 처음 나오는 방. 체력은 `foeHp(kind)`가 보스 수만큼 올려 준다)
 3. 등장 규칙: `spawnFoes`(한 마리당 확률) 또는 `spawnWave`(웨이브당 한 마리)
 4. 특별한 갱신이 있으면 `foeUpdate`, 특별한 그리기가 있으면 `frame`의 `drawF`
 5. `newRoom`의 `only` 목록에 이름 추가 (`?only=`로 시험하려면)
@@ -96,9 +96,11 @@
 |---|---|---|
 | `white_*.png`, `black_*.png` (말 여섯 종) | 16×16 | `make-pieces.js` |
 | `pistol.png` 7×8, `muzzle_flash.png` 5×5 | | `make-weapons.js` |
+| `launcher_up/right/down.png`, `shell.png` | 나이트의 유탄 발사기와 유탄. 왼쪽은 오른쪽을 뒤집는다 | `make-launcher.js export` |
 | `sword.png` | 15×15 | `make-sword.js` |
 | `crate.png`, `stone*.png` | 한 칸 16 기준 | `make-obstacles.js` |
-| `door_closed.png`, `door_open.png` | | `make-door.js` |
+| `door_closed.png`, `door_open.png` | 보통 문. 정예 문은 이 그림을 코드가 물들인다 | `make-door.js` |
+| `door_heal_*.png`, `door_boss_*.png` | 성배 문(16×16), 보스 문(24×22) | `make-door.js` |
 | `logo.png` | | `make-logo.js` |
 | `hand_palm/flick/flicked/pinch.png` | 48×48, 손가락이 아래 | `make-hand-ref.js` (참고 사진 `hand_ref_*.png`에서) |
 | `deep_tentacle.png` | 144×96 장면 74개, 13열. 밑동이 (107, 88). 오른쪽 변용이고 왼쪽은 뒤집어 그린다 | `make-deep.js slam export` |
@@ -116,12 +118,21 @@
 |---|---|
 | `?room=N` | N번 방에서 시작. 메인화면을 건너뛴다 |
 | `?only=pawn\|rook\|knight\|bishop\|king\|queen` | 장애물 없는 10×10 방에 그 적 한 마리 |
+| `?only=pawn&elite` | 그 적이 정예로 나온다 |
+| `?room=4&elite` | 첫 방이 정예 방. 정예 문도 나올 수 있는 방마다 나온다 |
 | `?room=10&boss=deep` (또는 `hand`) | 그 보스가 나온다 |
-| Shift+N | 다음 방으로 건너뛴다 |
+| `?hero=knight` | 해금하지 않아도 나이트로 시작한다. `?room=12&hero=knight` |
+| `?master` | 전용 강화가 모두 해금된 것으로 친다. `?room=12&master`처럼 함께 쓴다 |
+| `crit-test.html` (나이트는 `crit-test.html?hero=knight`) | 치명타 시험장. 쏘면 늘 치명타이고 적이 계속 채워진다. `index.html`을 불러와 쓰므로 따로 고칠 필요가 없다 |
+| Shift+N | 다음 방으로 건너뛴다. 그 판은 도달한 방을 기록하지 않는다 |
+
+`room`, `only`, `boss`, `master`, `hero`가 붙은 주소로 연 판은 해금 기록이 쌓이지 않는다(`TRIAL`).
 
 ## 함정
 
+- **`mode`는 네 가지다**: `title`, `select`(말 고르는 창), `play`, `over`. 흐르는 체스판 배경은 `menu()`일 때(앞의 둘) 나온다.
 - **선언 순서**: 페이지를 읽을 때 `reset()`이 바로 실행되어 `newRoom()`까지 돈다. `newRoom`이 건드리는 `let`/`const`는 `reset()` 호출 줄보다 **위에** 선언되어 있어야 한다. `KIND`는 그보다 아래라서 `newRoom` 안에서 쓰면 "Cannot access before initialization"으로 게임이 통째로 멈춘다.
+- **문이 여럿일 수 있다**: 문을 다룰 때는 `doorX()` 말고 `gates`(`[{ x, kind }]`)를 쓴다. 방을 만들 때 `setGates`가 정하고, 보이는 것은 방을 비운 뒤다. 그림과 빛깔은 `GATES[kind]`. 지금 방이 정예면 `eliteRoom`. 문은 `doorIn`(내려옴 0~1) → `open`(열기 시작) → `openT`(다 열려야 통과) 순서로 진행한다.
 - **이름 가리기**: 전역에 `at(u, x, y)`, `open`(문이 열렸는가), `pick`, `face`, `shot`이 있다. 함수 안에서 같은 이름의 지역 변수를 만들면 조용히 망가진다.
 - **카드와 아이콘의 순서**: 위 "강화 카드 추가" 2번.
 - **소리**: `sfx("이름")`은 `SFX`에 이름이 없으면 아무 일도 하지 않는다. 지워도 되고 남겨도 된다.
