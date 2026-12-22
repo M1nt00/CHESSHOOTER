@@ -1,0 +1,141 @@
+# 코드 지도
+
+`index.html`을 처음부터 다 읽지 않고도 고칠 곳을 찾기 위한 문서다. 줄 번호는 고칠 때마다 밀리므로 **함수 이름과 상수 이름으로 찾는다**(`grep -n "function foeUpdate" index.html`). 구조를 바꾸면 이 문서도 같이 고친다.
+
+## 파일
+
+| 경로 | 내용 |
+|---|---|
+| `index.html` | 게임 전체. `<script>` 하나에 약 1,950줄. 빌드 과정 없음 |
+| `assets/*.png` | 게임이 읽는 그림. 아래 "그림" 참고 |
+| `assets/make-*.js` | 그림을 만드는 스크립트. `node assets/make-xxx.js`로 미리보기, 일부는 `export`를 붙여 게임용 그림을 낸다 |
+| `assets/*_preview.png/.gif` | 미리보기. 게임은 쓰지 않는다 |
+| `assets/Galmuri9.woff2` | 강화 카드의 한글 글꼴 (SIL OFL) |
+| `docs/DESIGN.md` | 기획서 (규칙과 수치) |
+| `sfx-pick/` | 소리 고르던 페이지. git에 올리지 않는다 |
+| `.claude/launch.json` | 미리보기 서버 "chesshooter" (python http.server, 8123번) |
+
+## index.html의 순서
+
+위에서 아래로 이렇게 놓여 있다. 괄호 안은 찾을 때 쓸 이름이다.
+
+1. **상수** (`const T = 16` 부터): 이동, 적 여섯 종의 수치(`ENEMY_MS`, `ROOK_*`, `KNIGHT_*`, `BISHOP_*`, `KING_*`, `QUEEN_*`), 예고(`TELE_*`), 하트 도트(`HEART`), 탄창·장전
+2. **강화 카드** (`const UPS`): 카드 목록, `rollCrit`, `resetUps`, `choose`
+3. **방과 화면 상수** (`PAD`, `VIEW`, `SIZE`, `FOE_AREA`, `WAVE_AREA`, `OBST` …)
+4. **그림 읽기** (`const img`, `pawn`, `foeRook` …, `pic(f)`: 적 종류 → 그림)
+5. **기본 도우미와 상태 변수** (`unit`, `at`, `foeAt`, `let p, foes`, `depth`, `waves`, `spawns`, `obstacles`, `grid`, `shot`, `tracers`, `beams`, `bolts` …)
+6. **회복 방** (`HEAL_EVERY`, `grail`, `GRAIL`)
+7. **보스 상수** (`BOSS_*`, `handImg`, `SFX`/`sfx`, `DEEP_*`, `TENT_*`, `EYE_*`, `tentImg`, `eyeImg`, `newDeep`, `lastBoss`, `DIE_MS`, `let boss`, `bossAt`)
+8. **플레이어 상태** (`tremor`, `shake`, `dead`, `promo`, `ammo`, `reload` …), `doorX`, `blocked`, `freeCell`, `breakCrate`
+9. **특수 능력** (`whiteOf`, `useSkill`)
+10. **보스 로직** (`hurtBoss`, 심연: `deepAt` `cutImg` `tentBreak` `hurtDeep` `deepUpdate` `inPool` `drawPool` `inkDrop` `inkFly` `eyeAt` `beamWarn`(경고 띠) `fanEnd` `beamEnd` `beamBody`(끝이 둥근 레이저) `drawDeepFloor` `ring` `drawRipple` `drawDeepTop`, 손: `bossAttack`, 공통: `bossUpdate`)
+11. **피격과 카메라** (`hitPlayer`, `camAxis`, `camGoal`, `fit`)
+12. **방 만들기** (`spawnWave`, `spawnFoes`, `placeObstacles`, `newRoom`)
+13. **화면 전환** (`ONLY`, `BOSS_PICK`, `mode`, `setMode`, `advance`, `stepTrans`, `START`, `reset`) → 여기서 `reset()`이 한 번 실행된다
+14. **움직임과 적 AI** (`shatter`, `blink`, `tryMove`, `diags`, `pathDist`, `foeAct`, `rookAct`/`charge`/`ram`, `puff`, `jump`, `knightAct`/`pounce`, `bishopAct`/`shootBolt`/`stepBolts`, `kingAct`/`slash`/`kingCall`/`killCalled`, `lineCells`, `queenAct`/`queenVolley`, `KIND`, `stun`, `lunge`, `foeUpdate`)
+15. **입력** (`onkeydown`, `onmousemove`, `onmousedown` …)
+16. **그리기 도우미** (`FONT`, `drawText`, `drawMark`, `titleBg`, `drawBolt`, `plate`, 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`, `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
+17. **`update(dt)`**: 한 프레임의 게임 진행
+18. **`frame(now)`**: 한 프레임 그리기. 마지막 줄 `requestAnimationFrame(frame)`
+
+## update(dt)의 흐름
+
+조각·탄·먼지 같은 연출 시간 진행 → 메인화면이면 `titleUpdate` → 일시정지·멈춤(`freeze`)·카드 고르는 중이면 여기서 끝 → 말들의 이동 진행 → 플레이어 입력(이동, 조준, 장전, 프로모션) → **사격**(`shot.cells`에 맞은 칸을 담고 적·보스·상자에 피해) → `foeUpdate` → `bossUpdate` → 등장 예고가 끝난 적 내려놓기 → 웨이브가 비었으면 다음 웨이브 / 카드 / 문 → 성배 → 문으로 나가면 다음 방 → 카메라
+
+## frame(now)의 그리는 순서
+
+바닥(판과 판 밖 무늬) → 문 → 탄 궤적·레이저·비숍 탄 → 등장 예고와 적의 공격 예고 → 보스의 바닥 것(`drawDeepFloor`, 손의 그림자와 예고) → 장애물 → 말들(위쪽부터, `drawP`/`drawF`) → 보스의 위 것(`drawDeepTop`, 손) → 성배 방울·먼지·조각 → 보호막·치명타 → 적 머리 위 하트 → (화면 좌표로) 웨이브 알림, 보스 배너, 체력 막대, 아래쪽 HUD, 카드, 일시정지, GAME OVER, 메인화면 → 주사선과 비네트
+
+## 좌표
+
+- 칸 `(x, y)`의 가운데 도트: `x*T + T/2, y*T + T/2 - LIFT` (`T` 16, `LIFT` 2).
+- 판 왼쪽 위가 원점. 판 밖은 음수나 `room.cols` 이상의 칸. 문은 `(doorX(), -1)`.
+- 화면 도트 → 판 도트: `cam.x`, `cam.y`를 더하고 위 여백 `PAD`를 뺀다.
+
+## 자료 모양
+
+- **말** `unit(x, y, extra)`: `{ x, y, fx, fy, dx, dy, t(이동 0~1), hurt }` + 적은 `{ kind, hp, max, wait, tele, strike, ram, stun, rest, drop, slash, call, by, volley … }`
+- **적 종류표** `KIND[kind] = { ms, hp, act }`: 행동 간격, 체력, 한 수를 두는 함수
+- **등장 예고** `spawns`: `{ x, y, t(0~1), kind, by? }`
+- **장애물** `obstacles`: `{ x, y, w, h, hp?(상자만), hurt }`, `grid[y][x]`가 그 칸을 막는 장애물
+- **발사** `shot`: `{ t, cells: [[x, y], …] }` 이번에 맞은 칸들
+- **보스** `boss`: 공통 `{ kind: "hand" | "deep", name, intro, hp, max, lag, hurt, state, t, cx, cy }`
+  - 손: `state` hover → warn → down → rise, `act` slam | flick | place
+  - 심연: `state` tent → eye(체력 절반부터 끝까지), `tents: [{ side, y, a(장면 시각), hurt, wait(내려칠 차례를 기다림), hold(누워 머묾), rip(물결 시각) }]`, `inks: [{ side, y, a, hurt, rip, cell(뿌릴 2×2의 왼쪽 위 칸), first }]`(먹물 뿌리는 촉수), `pools: [{ x, y, t, seed }]`(웅덩이), `slams`(눈 단계의 묶음 수), `rips`(촉수가 사라진 자리에 남은 물결), `up`(눈이 떠오른 정도), `lid`(눈꺼풀 0 뜸 ~ 1 감음), `look`(눈동자 −1~1), `beam: { t, ang(라디안), sweep(0 겨누기 / ±1 쓸기 방향), warn, fire }`, `shots`(쏜 횟수, 세 번째마다 쓸기)
+  - 공통 끝: `dying` → `gone` → `boss = null`
+- **방** `room`: `{ cols, rows, deep(심연의 방인가) }`
+
+## 자주 하는 일
+
+**수치 바꾸기**: 맨 위 상수만 고친다. `docs/DESIGN.md`의 같은 수치도 고친다.
+
+**강화 카드 추가**
+1. `UPS`에 `{ name, desc, max, lv: 0, apply(), tip() }` 한 줄
+2. **`UP_ICONS`의 같은 순서 자리에 아이콘 함수** (빠뜨리면 뒤 카드의 아이콘이 밀린다. 수가 다르면 콘솔에 경고가 뜬다)
+3. 값을 담는 변수는 `reset()`보다 위에 선언하고, `resetUps()`에서 초기화
+4. `docs/DESIGN.md` 7절의 표
+
+**적 추가**
+1. 상수(`XXX_MS`, `XXX_HP`, `XXX_FROM`, `XXX_SHARE`)와 그림(`img(...)`, `pic`의 표)
+2. `xxxAct(f)` 함수와 `KIND`에 한 줄
+3. 등장 규칙: `spawnFoes`(한 마리당 확률) 또는 `spawnWave`(웨이브당 한 마리)
+4. 특별한 갱신이 있으면 `foeUpdate`, 특별한 그리기가 있으면 `frame`의 `drawF`
+5. `newRoom`의 `only` 목록에 이름 추가 (`?only=`로 시험하려면)
+6. `docs/DESIGN.md` 5절의 표
+
+**보스 추가**
+1. 상수와 `newXxx()`(보스 객체: `kind`, `name` 필수), `newRoom`의 보스 고르는 줄
+2. `bossUpdate`에서 등장 배너 처리 뒤에 `kind`별 갱신 함수로 넘긴다
+3. 맞는 판정: 손은 `bossAt`, 심연은 `deepAt`. `update`의 사격 부분에서 호출
+4. 그리기: `frame`에서 말들 앞(바닥)과 뒤(위)에 하나씩
+5. 등장 배너의 그림(`pim`), 처치 때의 조각(`bossUpdate`의 dying)
+
+## 그림
+
+| 그림 | 크기 | 만드는 스크립트 |
+|---|---|---|
+| `white_*.png`, `black_*.png` (말 여섯 종) | 16×16 | `make-pieces.js` |
+| `pistol.png` 7×8, `muzzle_flash.png` 5×5 | | `make-weapons.js` |
+| `sword.png` | 15×15 | `make-sword.js` |
+| `crate.png`, `stone*.png` | 한 칸 16 기준 | `make-obstacles.js` |
+| `door_closed.png`, `door_open.png` | | `make-door.js` |
+| `logo.png` | | `make-logo.js` |
+| `hand_palm/flick/flicked/pinch.png` | 48×48, 손가락이 아래 | `make-hand-ref.js` (참고 사진 `hand_ref_*.png`에서) |
+| `deep_tentacle.png` | 144×96 장면 74개, 13열. 밑동이 (107, 88). 오른쪽 변용이고 왼쪽은 뒤집어 그린다 | `make-deep.js slam export` |
+| `deep_ink.png` | 144×96 장면 49개, 13열. 밑동 (107, 88), 먹물이 떠나는 자리 (90, 22). 장면 시각은 `inkFrames`의 `T`와 `index.html`의 `INK_AT`이 같아야 한다 | `make-deep.js ink export` |
+| `deep_eye.png` | 68×31, 가로 눈동자 9단계 × 세로 눈꺼풀 4단계 | `make-deep.js eye export` |
+
+- 그림 도구: `C:/Users/reojh/.claude/skills/codixel/core/pixel.js` (codixel 스킬). 스크립트들이 `require`한다.
+- 촉수 장면의 시각(솟기 0, 대기 320, 젖히기 600, 내려치기 1100, 눕기 1210, 끌려 들어가기 1910, 선 채 가라앉기 2630, 끝 2930ms)은 `make-deep.js`의 `T`와 `index.html`의 `TENT_AT`이 **같아야 한다.** 끌려 들어간 길이도 `pulled`와 `tentShift`가 같은 식이다. 2630 뒤의 장면(선 채 가라앉기)은 이제 쓰지 않는다. 물결 가운데 높이는 `WATER`(18)이고, 장면의 밑동 y 88은 칸 위쪽에서 21이다. 물결 앞쪽이 밑동을 살짝 덮어야 떠 보이지 않는다. 물결은 그림 파일이 아니라 `ring`/`drawRipple`이 점으로 찍는다.
+- 그림 파일을 같은 이름으로 다시 구우면 브라우저가 옛 그림을 계속 쓸 수 있다. `img("...png?v=2")`처럼 버전 숫자를 올린다.
+- 성배, 하트, 총알, 카드 아이콘, 글꼴은 그림 파일이 아니라 코드 안의 도트 배열이다(`GRAIL`, `HEART`, `BULLET`, `UP_ICONS`, `FONT`).
+
+## 시험용 주소와 키
+
+| 방법 | 효과 |
+|---|---|
+| `?room=N` | N번 방에서 시작. 메인화면을 건너뛴다 |
+| `?only=pawn\|rook\|knight\|bishop\|king\|queen` | 장애물 없는 10×10 방에 그 적 한 마리 |
+| `?room=10&boss=deep` (또는 `hand`) | 그 보스가 나온다 |
+| Shift+N | 다음 방으로 건너뛴다 |
+
+## 함정
+
+- **선언 순서**: 페이지를 읽을 때 `reset()`이 바로 실행되어 `newRoom()`까지 돈다. `newRoom`이 건드리는 `let`/`const`는 `reset()` 호출 줄보다 **위에** 선언되어 있어야 한다. `KIND`는 그보다 아래라서 `newRoom` 안에서 쓰면 "Cannot access before initialization"으로 게임이 통째로 멈춘다.
+- **이름 가리기**: 전역에 `at(u, x, y)`, `open`(문이 열렸는가), `pick`, `face`, `shot`이 있다. 함수 안에서 같은 이름의 지역 변수를 만들면 조용히 망가진다.
+- **카드와 아이콘의 순서**: 위 "강화 카드 추가" 2번.
+- **소리**: `sfx("이름")`은 `SFX`에 이름이 없으면 아무 일도 하지 않는다. 지워도 되고 남겨도 된다.
+- **브라우저 캐시**: 그림을 바꾼 뒤에는 Ctrl+F5.
+- **줄바꿈**: `index.html`은 LF.
+
+## 브라우저에서 확인하는 법 (Claude용)
+
+1. 미리보기 서버 "chesshooter"(8123번)를 켠다. 멈춰 있으면 다시 켠다.
+2. 시험용 주소로 연다.
+3. 화면 갱신을 멈추고 직접 돌린다: `window.requestAnimationFrame = () => 0` → 0.6초 기다림 → `window.U = update` → `for (…) U(10)`으로 시간을 보낸다.
+4. 화면을 찍을 때: `window.update = () => {}; frame(performance.now())` 를 실행하고 **`update`를 되돌리지 않은 채** 찍는다(되돌리면 남은 프레임이 시간을 더 보낸다).
+5. `p.hurt = 1e9`면 플레이어가 무적. 플레이어를 옮길 때는 `p.x = p.fx = …; p.y = p.fy = …`로 같이 바꾸고, `blocked(x, y)`로 빈칸인지 먼저 본다.
+6. 실제 사격은 `mouse = [x, y]`로 조준한 뒤 `onmousedown({ button: 0 })`.
+7. 끝나면 콘솔 오류를 확인하고 `http://localhost:8123/`로 돌려놓는다.
+
+편집 뒤 문법 검사: `<script>` 안쪽만 파일로 뽑아 `node --check`.
