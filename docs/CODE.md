@@ -6,7 +6,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `index.html` | 게임 전체. `<script>` 하나에 약 1,950줄. 빌드 과정 없음 |
+| `index.html` | 게임 전체. `<script>` 하나에 약 3,180줄. 빌드 과정 없음 |
 | `assets/*.png` | 게임이 읽는 그림. 아래 "그림" 참고 |
 | `assets/make-*.js` | 그림을 만드는 스크립트. `node assets/make-xxx.js`로 미리보기, 일부는 `export`를 붙여 게임용 그림을 낸다 |
 | `assets/*_preview.png/.gif` | 미리보기. 게임은 쓰지 않는다 |
@@ -25,16 +25,16 @@
 4. **그림 읽기** (`const img`, `pawn`, `foeRook` …, `pic(f)`: 적 종류 → 그림)
 5. **기본 도우미와 상태 변수** (`unit`, `at`, `foeAt`, `let p, foes`, `depth`, `waves`, `spawns`, `obstacles`, `grid`, `shot`, `tracers`, `beams`, `bolts` …)
 6. **회복 방** (`HEAL_EVERY`, `grail`, `GRAIL`)
-7. **보스 상수** (`BOSS_*`, `handImg`, `SFX`/`sfx`, `DEEP_*`, `TENT_*`, `EYE_*`, `tentImg`, `eyeImg`, `newDeep`, `lastBoss`, `DIE_MS`, `let boss`, `bossAt`)
+7. **보스 상수** (`BOSS_*`, `handImg`, `SFX`/`sfx`, `DEEP_*`, `TENT_*`, `EYE_*`, `tentImg`, `eyeImg`, `newDeep`, 시계: `CLOCK_*` `GEAR*` `CUT_*` `SLOW_*` `RAGE_*`(2단계 전환 연출) `handAt`(두 손을 마지막으로 그린 자리) `newClock` `gearOn` `clockSlow`(지금의 감속 비율), `lastBoss`, `DIE_MS`, `let boss`, `bossAt`)
 8. **플레이어 상태** (`tremor`, `shake`, `dead`, `promo`, `ammo`, `reload` …), `doorX`, `blocked`, `freeCell`, `breakCrate`
-9. **특수 능력** (`whiteOf`, `useSkill`, `promoBurst` 등장 충격파, 그림은 `drawBurst`. 처치 연장은 `hurtFoe` 안에 있다). **전용 강화**는 강화 카드 옆의 `MASTERY[말]`(조건), `tally`(기록, localStorage `chesshooter.pawn`), `record`(기록과 해금 알림), `mastered`. `resetUps`가 폰의 `crowned`/`under`/`rage`, 나이트의 `fork`/`smother`/`tour`를 켠다. `record`는 고른 말의 조건만 기록한다. 아이콘 `MASTER_ICONS[말]`는 `MASTERY`와 같은 순서. **나이트**: 고른 말은 `hero`, 말마다 다른 수치는 `resetUps`. `knightly()`가 참인 곳만 폰과 다르게 돈다. `aim`(겨눈 칸), `shells`(나는 유탄), `leapStart`/`leapLand`/`leapTo`, `combo`(다시 뛸 수 있는 시간), `stepKnight`(매 프레임 진행), 그림은 `me`, `drawLauncher`, `drawShell`
-10. **보스 로직** (`hurtBoss`, 심연: `deepAt` `cutImg` `tentBreak` `hurtDeep` `deepUpdate` `inPool` `drawPool` `inkDrop` `inkFly` `eyeAt` `beamWarn`(경고 띠) `fanEnd` `beamEnd` `beamBody`(끝이 둥근 레이저) `drawDeepFloor` `ring` `drawRipple` `drawDeepTop`, 손: `bossAttack`, 공통: `bossUpdate`)
+9. **특수 능력** (`whiteOf`, `useSkill`, `promoBurst` 등장 충격파, 그림은 `drawBurst`. 처치 연장은 `hurtFoe` 안에 있다). **전용 강화**는 강화 카드 옆의 `MASTERY[말]`(조건), `tally`(기록, localStorage `chesshooter.pawn`), `record`(기록과 해금 알림), `mastered`. `resetUps`가 폰의 `crowned`/`under`/`rage`, 나이트의 `fork`/`smother`/`tour`, 룩의 `backrank`/`skewer`/`battery`를 켠다. `record`는 고른 말의 조건만 기록하고, 룩의 해금(`ROOK_GOAL`)만 어느 말로든 기록한다. 말의 이름과 해금 조건은 `HERO_NAME`/`HERO_GOAL`, 열렸는지는 `openHero`. 아이콘 `MASTER_ICONS[말]`는 `MASTERY`와 같은 순서. **나이트**: 고른 말은 `hero`, 말마다 다른 수치는 `resetUps`. `knightly()`가 참인 곳만 폰과 다르게 돈다. `aim`(겨눈 칸), `shells`(나는 유탄), `leapStart`/`leapLand`/`leapTo`, `combo`(다시 뛸 수 있는 시간), `stepKnight`(매 프레임 진행), 그림은 `me`, `drawLauncher`, `drawShell`. **룩**: `rooky()`, `balls`(나는 포탄), `stepBalls`, `halts(x, y)`(탄이 멈추는 칸. 프로모션도 쓴다), `drawBall`, `drawBoom`(포구의 불꽃과 연기, 시각은 `boomT`). 대포도 `drawLauncher`가 그린다. 말마다의 기본 수치는 `STATS`, 도달한 방의 기록 이름은 `ROOM_KEY` **캐슬링**: `slide`(돌진 중인 상태), `slideStart`가 자리를 미리 옮기고 `slideDraw`가 그림 자리만(`fx`/`fy`, `t: 0`) 달리게 하며, `stepSlide`가 상자와 톱니를 치고 `slideEnd`가 피해·기절·장전을 한다. 끌려가는 적은 `held`라 `foeUpdate`가 건너뛴다. `leap`을 막는 자리(이동, 사격, 피격, 새 방)는 `slide`도 똑같이 막아야 한다. 스큐어는 `piercing`, 배터리는 `ghostT`와 `wait`/`echo`가 붙은 포탄.
+10. **보스 로직** (`hurtBoss`, 심연: `deepAt` `cutImg` `tentBreak` `hurtDeep` `deepUpdate` `inPool` `drawPool` `inkDrop` `inkFly` `eyeAt` `beamWarn`(경고 띠) `fanEnd` `beamEnd` `beamBody`(끝이 둥근 레이저) `drawDeepFloor` `ring` `drawRipple` `drawDeepTop`, 손: `bossAttack`, 시계: `clockUpdate`(진행) `rollGears` `clockAct`(다음 공격) `gearStep` `hurtGear`(튕기기) `clockHit`(튕긴 톱니가 박힘) `drawClockFloor` `drawGear` `drawClockTop` `drawGlove`, `drawFlare`(쓰러지는 손과 시계의 섬광), 공통: `bossUpdate`)
 11. **피격과 카메라** (`hitPlayer(n)`, `dmg`(정예면 2), `camAxis`, `camGoal`, `fit`)
 12. **방 만들기** (`spawnWave`, `spawnFoes`, `placeObstacles`, `newRoom`)
 13. **화면 전환** (`ONLY`, `BOSS_PICK`, `mode`, `setMode`, `advance`, `stepTrans`, `START`, `reset`) → 여기서 `reset()`이 한 번 실행된다
 14. **움직임과 적 AI** (`shatter`, `blink`, `tryMove`, `embers`(불티), `diags`, `pathDist`, `foeAct`, `rookAct`/`charge`/`ram`, `puff`, `jump`, `knightAct`/`pounce`, `bishopAct`/`shootBolt`/`stepBolts`, `kingAct`/`slash`/`kingCall`/`killCalled`, `lineCells`, `queenAct`/`queenVolley`, `KIND`, `stun`, `lunge`, `foeUpdate`)
 15. **입력** (`onkeydown`, `onmousemove`, `onmousedown` …)
-16. **그리기 도우미** (`FONT`, `drawText`, `critFx`/`blade`(치명타), `drawArc`/`drawStorm`(벼락, 바닥 층)/`wire`(번개), `drawMark`, `titleBg`, `drawBolt`, `plate`, 결과 화면(`drawResult`, 시간표와 창 크기 `resultPlan`, 이번 판 기록 `slain`/`runFrom`, 건너뛰기 `resultSkip`), 말 고르는 창(`drawSelect`, 가운데 말의 움직임 `drawPick`, 상태 `swap`/`stuck`/`perch`, `slotBox`, `overSlot`, `drawStart`), 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`(정예 카드는 `elite`, `prismCard`, `prismBurst` 등 `prism…`), `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
+16. **그리기 도우미** (`FONT`, `drawText`, `critFx`/`blade`(치명타), `drawWave`(파급의 바닥 파동)/`drawWaveHits`(파급에 맞은 칸의 섬광, 칸은 `spread`가 `crits`의 `wave`에 적는다), `drawArc`/`drawStorm`(벼락, 바닥 층)/`wire`(번개), `drawMark`, `titleBg`, `drawBolt`, `plate`, 조작 방법 창(`drawHelp`, 칸별 시범은 `HELP`, 연 시각은 `helpAt`. `drawGuns`를 쓰려고 `gunAng`·`shot`·`reload`·`promo`·`promoAge`를 잠깐 바꿨다 되돌린다), 결과 화면(`drawResult`, 시간표와 창 크기 `resultPlan`, 이번 판 기록 `slain`/`runFrom`, 건너뛰기 `resultSkip`), 말 고르는 창(`drawSelect`, 가운데 말의 움직임 `drawPick`, 상태 `swap`/`stuck`/`perch`, `slotBox`, `overSlot`, `drawStart`), 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`(정예 카드는 `elite`, `prismCard`, `prismBurst` 등 `prism…`), `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
 17. **`update(dt)`**: 한 프레임의 게임 진행
 18. **`frame(now)`**: 한 프레임 그리기. 마지막 줄 `requestAnimationFrame(frame)`
 
@@ -44,7 +44,7 @@
 
 ## frame(now)의 그리는 순서
 
-바닥(판과 판 밖 무늬) → 문 → 탄 궤적·레이저·비숍 탄 → 등장 예고와 적의 공격 예고 → 보스의 바닥 것(`drawDeepFloor`, 손의 그림자와 예고) → 장애물 → 말들(위쪽부터, `drawP`/`drawF`) → 보스의 위 것(`drawDeepTop`, 손) → 성배 방울·먼지·조각 → 보호막·치명타 → 적 머리 위 하트 → (화면 좌표로) 웨이브 알림, 보스 배너, 체력 막대, 아래쪽 HUD, 카드, 일시정지, GAME OVER, 메인화면 → 주사선과 비네트
+바닥(판과 판 밖 무늬) → 문 → 탄 궤적·레이저·비숍 탄 → 등장 예고와 적의 공격 예고 → 보스의 바닥 것(`drawDeepFloor`, `drawClockFloor`: 시계 본체와 쉬는 손도 여기, 손의 그림자와 예고) → 장애물 → 말들과 시계의 톱니(위쪽부터, `drawP`/`drawF`/`drawGear`) → 보스의 위 것(`drawDeepTop`, `drawClockTop`, 손) → 성배 방울·먼지·조각 → 보호막·치명타 → 적 머리 위 하트 → (화면 좌표로) 웨이브 알림, 보스 배너, 체력 막대, 아래쪽 HUD, 카드, 일시정지, GAME OVER, 메인화면 → 주사선과 비네트
 
 ## 좌표
 
@@ -59,11 +59,12 @@
 - **등장 예고** `spawns`: `{ x, y, t(0~1), kind, by? }`
 - **장애물** `obstacles`: `{ x, y, w, h, hp?(상자만), hurt }`, `grid[y][x]`가 그 칸을 막는 장애물
 - **발사** `shot`: `{ t, cells: [[x, y], …] }` 이번에 맞은 칸들
-- **보스** `boss`: 공통 `{ kind: "hand" | "deep", name, intro, hp, max, lag, hurt, state, t, cx, cy }`
+- **보스** `boss`: 공통 `{ kind: "hand" | "deep" | "clock", name, intro, hp, max, lag, hurt, state, t, cx, cy }`
   - 손: `state` hover → warn → down → rise, `act` slam | flick | place
   - 심연: `state` tent → eye(체력 절반부터 끝까지), `tents: [{ side, y, a(장면 시각), hurt, wait(내려칠 차례를 기다림), hold(누워 머묾), rip(물결 시각) }]`, `inks: [{ side, y, a, hurt, rip, cell(뿌릴 2×2의 왼쪽 위 칸), first }]`(먹물 뿌리는 촉수), `pools: [{ x, y, t, seed }]`(웅덩이), `slams`(눈 단계의 묶음 수), `rips`(촉수가 사라진 자리에 남은 물결), `up`(눈이 떠오른 정도), `lid`(눈꺼풀 0 뜸 ~ 1 감음), `look`(눈동자 −1~1), `beam: { t, ang(라디안), sweep(0 겨누기 / ±1 쓸기 방향), warn, fire }`, `shots`(쏜 횟수, 세 번째마다 쓸기)
+  - 시계: `state` clock, `act` null | cut | slow | rage(2단계 전환), `step`(순서), `wait`(다음 공격까지), `age`(째깍거림과 흔들림의 시각), `gears: [{ gear: true, x, y(소수), dir, wait, hp, hurt, again, fly, n }]`, `cut: { t, rows }`, `grab: { t, x, y }`(둔화를 거는 손), `rage: { t, from }`(전환 연출의 시각, 두 손이 출발한 자리), `slowT`(느려진 남은 시간), `jolt`(맞아서 튀는 시간)
   - 공통 끝: `dying` → `gone` → `boss = null`
-- **방** `room`: `{ cols, rows, deep(심연의 방인가) }`
+- **방** `room`: `{ cols, rows, deep(심연의 방인가), clock(시계의 방인가. 카메라와 도트 크기가 다르다) }`
 
 ## 자주 하는 일
 
@@ -86,9 +87,9 @@
 **보스 추가**
 1. 상수와 `newXxx()`(보스 객체: `kind`, `name` 필수), `newRoom`의 보스 고르는 줄
 2. `bossUpdate`에서 등장 배너 처리 뒤에 `kind`별 갱신 함수로 넘긴다
-3. 맞는 판정: 손은 `bossAt`, 심연은 `deepAt`. `update`의 사격 부분에서 호출
+3. 맞는 판정: 손은 `bossAt`, 심연의 촉수와 시계의 톱니처럼 부위를 때리는 것은 `deepAt`이 그 부위를 돌려준다. `update`의 사격 부분에서 호출
 4. 그리기: `frame`에서 말들 앞(바닥)과 뒤(위)에 하나씩
-5. 등장 배너의 그림(`pim`), 처치 때의 조각(`bossUpdate`의 dying)
+5. 등장 배너의 그림(`pim`), 처치 때의 조각(`bossUpdate`의 dying). 이름에 쓰는 글자가 `FONT`에 있는지 본다. 없으면 `frame`이 멈춘다
 
 ## 그림
 
@@ -97,6 +98,7 @@
 | `white_*.png`, `black_*.png` (말 여섯 종) | 16×16 | `make-pieces.js` |
 | `pistol.png` 7×8, `muzzle_flash.png` 5×5 | | `make-weapons.js` |
 | `launcher_up/right/down.png`, `shell.png` | 나이트의 유탄 발사기와 유탄. 왼쪽은 오른쪽을 뒤집는다 | `make-launcher.js export` |
+| `cannon_up/right/down.png` | 룩의 대포. 왼쪽은 오른쪽을 뒤집는다. 불꽃과 연기는 코드가 그린다(`drawBoom`) | `make-cannon.js export` |
 | `sword.png` | 15×15 | `make-sword.js` |
 | `crate.png`, `stone*.png` | 한 칸 16 기준 | `make-obstacles.js` |
 | `door_closed.png`, `door_open.png` | 보통 문. 정예 문은 이 그림을 코드가 물들인다 | `make-door.js` |
@@ -106,6 +108,10 @@
 | `deep_tentacle.png` | 144×96 장면 74개, 13열. 밑동이 (107, 88). 오른쪽 변용이고 왼쪽은 뒤집어 그린다 | `make-deep.js slam export` |
 | `deep_ink.png` | 144×96 장면 49개, 13열. 밑동 (107, 88), 먹물이 떠나는 자리 (90, 22). 장면 시각은 `inkFrames`의 `T`와 `index.html`의 `INK_AT`이 같아야 한다 | `make-deep.js ink export` |
 | `deep_eye.png` | 68×31, 가로 눈동자 9단계 × 세로 눈꺼풀 4단계 | `make-deep.js eye export` |
+| `clock_head.png` | 54×57, 12열. 0~3줄은 분침 12자리 × 째깍하는 네 장면, 4줄은 분침이 뽑힌 모습, 5줄 첫 칸은 깨진 금 | `make-clock.js export` (참고 그림 `clock_ref_*.png`에서) |
+| `clock_gloves.png` | 62×62 셋: 편 손, 가리키는 손, 주먹. 손목이 (25, 25). 왼손이고 오른손은 뒤집는다 | 위와 같다 |
+| `clock_gear.png` | 12×16. 구르는 네 장면, 달아오른 네 장면 | 위와 같다 |
+| `clock_blade.png` | 108×108, 17열. 손이 기운 각도 -97.5~22.5도를 7.5도씩. 0줄은 분침을 쥔 오른손, 1줄은 잔상에 쓰는 분침만. 쥔 곳이 가운데 | 위와 같다 |
 
 - 그림 도구: `C:/Users/reojh/.claude/skills/codixel/core/pixel.js` (codixel 스킬). 스크립트들이 `require`한다.
 - 촉수 장면의 시각(솟기 0, 대기 320, 젖히기 600, 내려치기 1100, 눕기 1210, 끌려 들어가기 1910, 선 채 가라앉기 2630, 끝 2930ms)은 `make-deep.js`의 `T`와 `index.html`의 `TENT_AT`이 **같아야 한다.** 끌려 들어간 길이도 `pulled`와 `tentShift`가 같은 식이다. 2630 뒤의 장면(선 채 가라앉기)은 이제 쓰지 않는다. 물결 가운데 높이는 `WATER`(18)이고, 장면의 밑동 y 88은 칸 위쪽에서 21이다. 물결 앞쪽이 밑동을 살짝 덮어야 떠 보이지 않는다. 물결은 그림 파일이 아니라 `ring`/`drawRipple`이 점으로 찍는다.
@@ -120,8 +126,8 @@
 | `?only=pawn\|rook\|knight\|bishop\|king\|queen` | 장애물 없는 10×10 방에 그 적 한 마리 |
 | `?only=pawn&elite` | 그 적이 정예로 나온다 |
 | `?room=4&elite` | 첫 방이 정예 방. 정예 문도 나올 수 있는 방마다 나온다 |
-| `?room=10&boss=deep` (또는 `hand`) | 그 보스가 나온다 |
-| `?hero=knight` | 해금하지 않아도 나이트로 시작한다. `?room=12&hero=knight` |
+| `?room=10&boss=deep` (또는 `hand`, `clock`) | 그 보스가 나온다 |
+| `?hero=knight` (또는 `rook`) | 해금하지 않아도 그 말로 시작한다. `?room=12&hero=knight` |
 | `?master` | 전용 강화가 모두 해금된 것으로 친다. `?room=12&master`처럼 함께 쓴다 |
 | `crit-test.html` (나이트는 `crit-test.html?hero=knight`) | 치명타 시험장. 쏘면 늘 치명타이고 적이 계속 채워진다. `index.html`을 불러와 쓰므로 따로 고칠 필요가 없다 |
 | Shift+N | 다음 방으로 건너뛴다. 그 판은 도달한 방을 기록하지 않는다 |
