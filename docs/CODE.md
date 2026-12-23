@@ -34,6 +34,7 @@
 13. **화면 전환** (`ONLY`, `BOSS_PICK`, `mode`, `setMode`, `advance`, `stepTrans`, `START`, `reset`) → 여기서 `reset()`이 한 번 실행된다
 14. **움직임과 적 AI** (`shatter`, `blink`, `tryMove`, `embers`(불티), `diags`, `pathDist`, `foeAct`, `rookAct`/`charge`/`ram`, `puff`, `jump`, `knightAct`/`pounce`, `bishopAct`/`shootBolt`/`stepBolts`, `kingAct`/`slash`/`kingCall`/`killCalled`, `lineCells`, `queenAct`/`queenVolley`, `KIND`, `stun`, `lunge`, `foeUpdate`)
 15. **입력** (`onkeydown`, `onmousemove`, `onmousedown` …)
+    - **터치 조작** (입력 바로 아래): 화면 위의 버튼은 캔버스가 아니라 HTML(`#touch`, 맨 위 `<style>`)이다. `TOUCH`(터치 화면인가, 시험용 `?touch`), `DPR`/`winW`/`winH`(캔버스는 화면 픽셀 크기, `fit` 위), `fighting()`(버튼을 보일 때), `pad`, `stickMove`/`stickEnd`(화살표 → `onkeydown`/`onkeyup`과 `firing`), `stickAim`(조준 방향. `update`가 이것으로 `mouse`를 만들어 마우스 조준과 같은 길을 탄다), `touchUi`(매 프레임). 싸우는 중이 아니면 터치를 `onmousedown`으로 넘긴다
 16. **그리기 도우미** (`FONT`, `drawText`, `critFx`/`blade`(치명타), `drawArc`/`drawStorm`(벼락, 바닥 층)/`wire`(번개), `drawMark`, `titleBg`, `drawBolt`, `plate`, 결과 화면(`drawResult`, 시간표와 창 크기 `resultPlan`, 이번 판 기록 `slain`/`runFrom`, 건너뛰기 `resultSkip`), 말 고르는 창(`drawSelect`, 가운데 말의 움직임 `drawPick`, 상태 `swap`/`stuck`/`perch`, `slotBox`, `overSlot`, `drawStart`), 일시정지 버튼, `cardBox`, `koText`, `UP_ICONS`, `drawCards`(정예 카드는 `elite`, `prismCard`, `prismBurst` 등 `prism…`), `label`, `drawHearts`, `overhead`, `drawPiece`, `drawUnit`, `drawGuns`, `swordTurn`/`drawSword`, `turnGuns`, 메인화면 `title*`)
 17. **`update(dt)`**: 한 프레임의 게임 진행
 18. **`frame(now)`**: 한 프레임 그리기. 마지막 줄 `requestAnimationFrame(frame)`
@@ -124,6 +125,7 @@
 | `?hero=knight` | 해금하지 않아도 나이트로 시작한다. `?room=12&hero=knight` |
 | `?master` | 전용 강화가 모두 해금된 것으로 친다. `?room=12&master`처럼 함께 쓴다 |
 | `crit-test.html` (나이트는 `crit-test.html?hero=knight`) | 치명타 시험장. 쏘면 늘 치명타이고 적이 계속 채워진다. `index.html`을 불러와 쓰므로 따로 고칠 필요가 없다 |
+| `?touch` | 데스크톱에서도 터치 버튼을 켠다 (터치 입력은 브라우저 개발자 도구의 기기 흉내로) |
 | Shift+N | 다음 방으로 건너뛴다. 그 판은 도달한 방을 기록하지 않는다 |
 
 `room`, `only`, `boss`, `master`, `hero`가 붙은 주소로 연 판은 해금 기록이 쌓이지 않는다(`TRIAL`).

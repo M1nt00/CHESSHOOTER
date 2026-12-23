@@ -1,17 +1,33 @@
 <!DOCTYPE html>
 <html lang="ko">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Chesshooter</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #1a1218; display: grid; place-items: center; overflow: hidden; }
-  canvas { display: block; } /* 게임 화면은 창 전체를 채운다 */
-  #bg { position: fixed; inset: 0; display: none; border-radius: 0; box-shadow: none; } /* 메인화면의 창 전체 배경 */
+  html, body { margin: 0; height: 100%; background: #1a1218; display: grid; place-items: center; overflow: hidden; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; image-rendering: pixelated; } /* 게임 화면은 창 전체를 채운다 */
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: none; border-radius: 0; box-shadow: none; } /* 메인화면의 창 전체 배경 */
+  /* 터치 조작 (휴대폰): 왼쪽 화살표는 이동, 오른쪽 화살표는 조준과 사격, 버튼은 능력·장전·일시정지 */
+  #touch { position: fixed; inset: 0; display: none; pointer-events: none; font: 14px Galmuri9, sans-serif; color: #fff2c0; }
+  #touch .pad { position: absolute; width: 150px; height: 150px; bottom: calc(28px + env(safe-area-inset-bottom)); }
+  #padMove { left: calc(24px + env(safe-area-inset-left)); } #padAim { right: calc(24px + env(safe-area-inset-right)); }
+  #touch u { position: absolute; width: 50px; height: 50px; background: rgba(84, 22, 42, 0.6); border: 2px solid rgba(240, 200, 90, 0.7); border-radius: 8px; box-sizing: border-box; }
+  #touch u::after { content: ""; position: absolute; inset: 13px; background: rgba(255, 242, 192, 0.9); clip-path: polygon(50% 8%, 100% 92%, 0 92%); }
+  #touch u.on { background: rgba(240, 200, 90, 0.85); } #touch u.on::after { background: #54162a; }
+  #touch .up { left: 50px; top: 0; } #touch .down { left: 50px; top: 100px; } #touch .left { left: 0; top: 50px; } #touch .right { left: 100px; top: 50px; }
+  #touch .down::after { transform: rotate(180deg); } #touch .left::after { transform: rotate(-90deg); } #touch .right::after { transform: rotate(90deg); }
+  #touch b { position: absolute; bottom: calc(192px + env(safe-area-inset-bottom)); width: 56px; height: 56px; display: grid; place-items: center; pointer-events: auto; font-weight: normal;
+             background: rgba(84, 22, 42, 0.6); border: 2px solid rgba(240, 200, 90, 0.7); border-radius: 50%; box-sizing: border-box; }
+  #touch b:active { background: rgba(150, 34, 58, 0.85); }
+  #touch b[data-act=skill] { right: calc(100px + env(safe-area-inset-right)); } #touch b[data-act=reload] { right: calc(30px + env(safe-area-inset-right)); }
+  #touch b[data-act=pause] { right: calc(18px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 40px; height: 40px; border-radius: 6px; }
   #c { position: relative; }
   @font-face { font-family: Galmuri9; src: url(assets/Galmuri9.woff2); } /* 강화 카드의 한글 (갈무리, SIL OFL) */
   canvas.bare { border-radius: 0; box-shadow: none; } /* 메인화면: 배경 무늬가 창 전체라 캔버스 테두리를 숨긴다 */
 </style>
 <canvas id="bg"></canvas>
 <canvas id="c"></canvas>
+<div id="touch"><div class="pad" id="padMove"><u class="up"></u><u class="left"></u><u class="right"></u><u class="down"></u></div><div class="pad" id="padAim"><u class="up"></u><u class="left"></u><u class="right"></u><u class="down"></u></div><b data-act="reload">장전</b><b data-act="skill">능력</b><b data-act="pause">II</b></div>
 <script>
 const T = 16;        // 한 칸의 도트 크기
 const MOVE_MS = 100; // 한 칸 이동 전체 시간 (기울기 → 순간이동 → 바로 서기)
@@ -834,12 +850,17 @@ function hitPlayer(n = 1) { // 하트 n개를 잃는다. 다 잃으면 폰과 �
 const camAxis = (size, span, at) => size <= span ? Math.round((size - span) / 2) : Math.min(size - span, Math.max(0, at - span / 2));
 const camGoal = () => [camAxis(room.cols * T, view.w, p.x * T + T / 2), camAxis(room.rows * T, view.h, p.y * T + T / 2)];
 
+const TOUCH = matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch"); // 터치 화면인가 (시험용: ?touch)
+const DPR = TOUCH ? Math.max(1, devicePixelRatio || 1) : 1, TOUCH_W = 264;
+const winW = () => Math.round(innerWidth * DPR), winH = () => Math.round(innerHeight * DPR); // 캔버스 크기 (화면 픽셀)
 function fit() {
   // 화면은 창 전체. 도트 크기는 세로로 VIEW칸쯤 보이게 정하고, 창이 넓으면 그만큼 칸이 더 보인다
-  scale = Math.max(1, Math.floor(innerHeight / (VIEW * T + PAD + PAD_B)));
-  view.w = Math.floor(innerWidth / scale); view.h = Math.floor(innerHeight / scale) - PAD - PAD_B;
-  cv.width = innerWidth;
-  cv.height = innerHeight;
+  // 휴대폰은 화면 픽셀(DPR)까지 써서 도트를 키우고, 세로로 들었을 때도 가로로 TOUCH_W도트는 보이게 한다 (말 고르는 창과 카드의 폭)
+  scale = Math.max(1, Math.min(Math.floor(winH() / (VIEW * T + PAD + PAD_B)), TOUCH ? Math.floor(winW() / TOUCH_W) : Infinity));
+  view.w = Math.floor(winW() / scale); view.h = Math.floor(winH() / scale) - PAD - PAD_B;
+  cv.width = winW();
+  cv.height = winH();
+  if (TOUCH) { cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px"; }
 }
 onresize = fit;
 
@@ -1428,11 +1449,82 @@ onkeyup = (e) => { held = held.filter((c) => c !== e.code); };
 onblur = () => { held = []; firing = false; }; // 창을 벗어나면 키를 뗀 것으로 본다
 onmousemove = (e) => {
   const r = cv.getBoundingClientRect();
-  mouse = [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
+  mouse = [(e.clientX - r.left) * DPR / scale, (e.clientY - r.top) * DPR / scale];
 };
 oncontextmenu = (e) => e.preventDefault(); // 오른쪽 클릭은 특수 능력에 쓴다
 onmousedown = (e) => { if (paused) { if (e.button === 0 && overPause() >= 0) pauseDo(overPause()); return; } if (e.button === 2) return useSkill(); if (e.button !== 0) return; if (mode !== "play" && (mode === "over" || overBtn())) return advance(); if (mode === "select") return pickHero(); if (pick) { const i = overCard(); if (i >= 0 && !chosen && performance.now() - pickAt > PICK_LOCK) choose(i); return; } firing = true; }; // 메인화면에서는 START 버튼을 누르면 시작하고, 다른 곳을 누르면 총을 쏜다
 onmouseup = (e) => { if (e.button === 0) firing = false; };
+
+// 터치 조작. 싸우는 중에는 왼쪽 아래의 화살표 넷이 이동, 오른쪽 아래의 화살표 넷이 조준과 사격이다 (누르고 있으면 그쪽을 보고 쏜다).
+// 화면 왼쪽 절반을 누르면 이동, 오른쪽 절반을 누르면 조준으로 치고, 화살표 묶음의 한가운데에서 손가락이 있는 쪽이 방향이다. 그래서 떼지 않고 밀어서 방향을 바꿀 수 있고,
+// 나이트는 화살표의 왼쪽·오른쪽 절반을 눌러 ㄱ자 여덟 칸을 가려 겨눈다.
+// 그 밖의 화면(메뉴, 카드, 일시정지, 결과)에서는 누른 자리를 마우스 클릭으로 친다. 카드는 한 번 누르면 설명이 뜨고 한 번 더 누르면 고른다
+const PAD_DEAD = 10; // 화살표 묶음 한가운데에서 이만큼은 벗어나야 방향으로 친다 (CSS 픽셀)
+const pad = { move: null, aim: null, tap: null }; // move, aim: { id, code? } / tap: 클릭으로 친 손가락의 번호
+let stickAim = null; // 조준하는 방향 [x, y] (길이 1). 손을 떼도 남는다
+let tapPick = null, tapCard = -1; // 지금 떠 있는 카드들과, 그중 마지막으로 누른 카드
+const touchEl = document.getElementById("touch"), pads = { move: document.getElementById("padMove"), aim: document.getElementById("padAim") };
+const fighting = () => mode === "play" && !pick && !paused && dead <= 0 && !trans;
+function padLit(side, dir) { for (const el of pads[side].children) el.classList.toggle("on", el.className.split(" ")[0] === dir); } // 누른 화살표를 밝힌다
+function stickEnd(side) {
+  const s = pad[side];
+  if (!s) return;
+  if (s.code) onkeyup({ code: s.code });
+  if (side === "aim") firing = false;
+  pad[side] = null; padLit(side, null);
+}
+function stickMove(side, t) {
+  const s = pad[side], r = pads[side].getBoundingClientRect();
+  const dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy);
+  const dir = d <= PAD_DEAD ? null : Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+  if (side === "aim") { if (dir) { stickAim = [dx / d, dy / d]; padLit(side, dir); } return; }
+  padLit(side, dir);
+  const code = dir && { up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD" }[dir];
+  if (code === s.code) return;
+  if (s.code) onkeyup({ code: s.code });
+  s.code = code;
+  if (code) onkeydown({ code, repeat: false });
+}
+function touchUi() { // 매 프레임: 싸우는 중에만 스틱과 버튼을 보인다. 싸움이 끝나면 누르고 있던 스틱을 놓는다
+  const on = fighting();
+  if (!on) { stickEnd("move"); stickEnd("aim"); }
+  if (touchEl.shown !== on) { touchEl.shown = on; touchEl.style.display = on ? "block" : "none"; }
+}
+addEventListener("resize", () => { stickEnd("move"); stickEnd("aim"); });
+addEventListener("touchstart", (e) => {
+  e.preventDefault(); // 화면이 밀리거나 커지지 않게, 그리고 브라우저가 마우스 클릭을 따로 만들지 않게
+  for (const t of e.changedTouches) {
+    const act = fighting() && t.target.dataset && t.target.dataset.act;
+    if (act) { act === "skill" ? useSkill() : onkeydown({ code: act === "reload" ? "KeyR" : "Escape", repeat: false }); continue; }
+    if (!fighting()) { // 클릭으로 친다
+      stickAim = null;
+      mouse = [t.clientX * DPR / scale, t.clientY * DPR / scale];
+      if (pick && !chosen) { // 카드: 처음 누르면 올려 둔 것(설명), 같은 카드를 다시 누르면 고른다
+        if (tapPick !== pick) { tapPick = pick; tapCard = -1; }
+        const i = overCard();
+        if (i < 0 || i !== tapCard) { tapCard = i; continue; }
+      }
+      pad.tap = t.identifier; onmousedown({ button: 0 });
+      continue;
+    }
+    const side = t.clientX < innerWidth / 2 ? "move" : "aim";
+    if (pad[side]) continue;
+    pad[side] = { id: t.identifier, code: null };
+    if (side === "aim") { if (!stickAim) stickAim = [face[0], face[1]]; firing = true; padLit(side, null); }
+    stickMove(side, t);
+  }
+}, { passive: false });
+addEventListener("touchmove", (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) for (const side of ["move", "aim"]) if (pad[side] && pad[side].id === t.identifier) stickMove(side, t);
+}, { passive: false });
+const touchEnd = (e) => {
+  for (const t of e.changedTouches) {
+    for (const side of ["move", "aim"]) if (pad[side] && pad[side].id === t.identifier) stickEnd(side);
+    if (pad.tap === t.identifier) { pad.tap = null; onmouseup({ button: 0 }); }
+  }
+};
+addEventListener("touchend", touchEnd); addEventListener("touchcancel", touchEnd);
 
 // 3x5 도트 글꼴 (필요한 글자만). 한 글자는 5행을 이어 쓴 15칸
 const FONT = {
@@ -1477,7 +1569,7 @@ function titleBg(now) {
   cv.classList.toggle("bare", on);
   bg.style.display = on ? "block" : "none";
   if (!on) return;
-  if (bg.width !== innerWidth || bg.height !== innerHeight) { bg.width = innerWidth; bg.height = innerHeight; }
+  if (bg.width !== winW() || bg.height !== winH()) { bg.width = winW(); bg.height = winH(); }
   const W = Math.ceil(bg.width / scale), Hh = Math.ceil(bg.height / scale), dt = Math.min(100, now - deco.last);
   deco.last = now;
   const s = Math.floor(now / TITLE_SCROLL), off = s % (T * 2); // s: 판이 지금까지 흐른 도트 수. 판 위의 것은 모두 화면 좌표 = 판 좌표 + s
@@ -2180,7 +2272,7 @@ function titlePawn() {
 
 // 메인화면 배경을 흘러가는 말들의 지금 자리 (창 도트 좌표). 부서진 말은 화면 밖으로 한 바퀴 돌아 나올 때까지 빠진다
 function titlePieces(now) {
-  const cols = Math.ceil(innerWidth / scale / T) + 2, rows = Math.ceil(innerHeight / scale / T) + 2, s = Math.floor(now / TITLE_SCROLL), list = [];
+  const cols = Math.ceil(winW() / scale / T) + 2, rows = Math.ceil(winH() / scale / T) + 2, s = Math.floor(now / TITLE_SCROLL), list = [];
   for (let i = 0; i < cols * rows / 18; i++) {
     const ax = (i * 7 + 3) % cols * T + s, ay = (i * 11 + 5) % rows * T + s, lap = Math.floor(ax / (cols * T)) + "," + Math.floor(ay / (rows * T));
     if (deco.gone.get(i) !== lap) list.push({ i, lap, image: SILHOUETTES[i % SILHOUETTES.length], x: ax % (cols * T) - T, y: ay % (rows * T) - T });
@@ -2210,6 +2302,7 @@ function titleUpdate(dt) {
 }
 
 function update(dt) {
+  if (TOUCH) touchUi();
   if (paused) return;
   if (trans) stepTrans(dt);
   for (const s of shards) {
@@ -2253,6 +2346,7 @@ function update(dt) {
   if (alive && p.t === 1 && !leap && queued) { tryMove(queued); queued = null; }
   else if (alive && p.t === 1 && held.length && sinceMove >= HOLD_MS) tryMove(DIRS[held.at(-1)]); // 꾹 누르면 계속 간다
 
+  if (stickAim) mouse = [(p.x + 0.5) * T - Math.round(cam.x) + stickAim[0] * T * 2.3, (p.y + 0.5) * T + PAD - Math.round(cam.y) + stickAim[1] * T * 2.3]; // 터치: 조준 스틱이 가리키는 쪽에 커서가 있는 셈 친다
   if (mouse) { // 커서가 폰의 위아래와 좌우 중 더 많이 벗어난 쪽을 바라본다
     const mx = (mouse[0] + Math.round(cam.x)) / T - (p.x + 0.5), my = (mouse[1] - PAD + Math.round(cam.y)) / T - (p.y + 0.5);
     if (mx || my) face = Math.abs(mx) >= Math.abs(my) ? [Math.sign(mx), 0] : [0, Math.sign(my)];
