@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<!-- 치명타 시험장: 지금의 index.html을 불러와 뒤에 시험용 코드를 붙인다. 게임을 고치면 여기도 저절로 바뀐다. 나이트는 ?hero=knight -->
+<script>
+const add = () => {
+  let testBig = 0, testMove = false;
+  const testUpdate = update, panel = document.createElement("div");
+  panel.style.cssText = "position:fixed;left:14px;top:12px;z-index:99;color:#fff2c0;background:rgba(20,14,20,.85);padding:10px 14px;font:14px/1.7 sans-serif;pointer-events:none";
+  document.body.append(panel);
+  const showPanel = () => panel.innerHTML = "<b>치명타 실험</b><br>" + ["2배만", "3배만", "섞어서"].map((n, i) => (i + 1) + ": " + n + (testBig === i ? " ◀" : "")).join("<br>") + "<br>4: 적 움직임 " + (testMove ? "켜짐" : "꺼짐") + "<br>WASD 이동, 마우스로 사격, Space 특수 능력";
+  showPanel();
+  addEventListener("keydown", (e) => { const i = ["Digit1", "Digit2", "Digit3"].indexOf(e.code); if (i >= 0) testBig = i; else if (e.code === "Digit4") testMove = !testMove; showPanel(); });
+  update = (dt) => {
+    crit = 1; critDebt = 0; triple = [0, 1, 0.5][testBig]; p.hp = MAX_HP; skillCd = 0; waves = [];
+    for (let n = 0; startWait <= 0 && !(p.drop > 0) && foes.length + spawns.length < 7 && n < 40; n++) {
+      const x = Math.random() * room.cols | 0, y = Math.random() * room.rows | 0;
+      if (freeCell(x, y) && !spawns.some((o) => at(o, x, y))) spawns.push({ x, y, t: 0, kind: ["rook", "rook", "king", "pawn", "bishop"][Math.random() * 5 | 0] });
+    }
+    if (!testMove) for (const f of foes) { f.wait = 1e9; f.call = 1e9; }
+    else for (const f of foes) if (f.wait > 1e6) { f.wait = 300; f.call = KING_CALL; }
+    testUpdate(dt);
+  };
+};
+fetch("index.html", { cache: "no-store" }).then((r) => r.text()).then((s) => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("only")) { q.set("only", "rook"); history.replaceState(null, "", "?" + q); } // 장애물 없는 방. 해금 기록도 쌓이지 않는다
+  const end = s.lastIndexOf("</" + "script>");
+  document.open(); document.write(s.slice(0, end) + "\n;(" + add + ")();\n" + s.slice(end)); document.close();
+});
+</script>
