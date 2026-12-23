@@ -185,31 +185,36 @@ const MASTERY = { pawn: [
   { key: "kparry", need: 35, name: "템포", tip: "공격을 막아 내면 대기시간의 절반을 돌려받습니다", goal: "받아치기 35회 성공" },
   { key: "groom", need: 20, name: "스테일메이트", tip: "한 판에 한 번 체력 1로 버티고 오포지션이 발동합니다", goal: "킹으로 20번 방 도달" },
   { key: "klast", need: 10, name: "킹스 갬빗", tip: "체력이 1칸일 때 베기 피해가 2로 증가합니다", goal: "체력 1칸으로 방 10번 클리어" },
+], queen: [
+  { key: "qkiss", need: 70, name: "죽음의 키스", tip: "주변 8칸의 적에게 주는 피해가 2배로 증가합니다", goal: "퀸으로 적 70마리 처치" },
+  { key: "qroom", need: 20, name: "런던 시스템", tip: "엑스레이 중 총알이 줄지 않고 이동이 느려지지 않습니다", goal: "퀸으로 20번 방 도달" },
+  { key: "qpierce", need: 20, name: "디스커버드 어택", tip: "엑스레이로 가려진 적에게 피해를 2배로 줍니다", goal: "한 발로 적 2마리 이상 꿰뚫기 20번" },
 ] };
 const KNIGHT_GOAL = { key: "boss", need: 1, name: "나이트", goal: "폰으로 첫 보스 처치" }; // 나이트의 해금 조건. 강화와 같은 방식으로 기록한다
 const ROOK_GOAL = { key: "rook", need: 25, name: "룩", goal: "적 룩 25마리 처치" }; // 룩의 해금 조건. 어느 말로 잡아도 쌓인다
 const KING_GOAL = { key: "king", need: 10, name: "킹", goal: "적 킹 10마리 처치" }; // 킹의 해금 조건. 룩처럼 어느 말로든 쌓인다
-let hero = ["knight", "rook", "king"].find((k) => k === new URLSearchParams(location.search).get("hero")) || "pawn"; // 고른 말
+const QUEEN_GOAL = { key: "queen", need: 10, name: "퀸", goal: "적 퀸 10마리 처치" }; // 퀸도 같다
+let hero = ["knight", "rook", "king", "queen"].find((k) => k === new URLSearchParams(location.search).get("hero")) || "pawn"; // 고른 말
 let FIRE_BASE = 350, CD_BASE = 40000, POWER = 1, RELOAD_BASE = 800; // 말마다 다른 값: 강화 전 공격 간격, 능력 대기시간, 장전 시간 (카드의 퍼센트는 여기에 곱한다), 한 발의 피해
-const STATS = { pawn: [6, 350, 40000, 1, 800], knight: [4, 750, 15000, 2, 800], rook: [1, 1000, 20000, 3, 1500], king: [0, 450, 10000, 1, 800] }; // 탄창 (킹은 검이라 0), 공격 간격, 능력 대기시간, 피해, 장전 시간
+const STATS = { pawn: [6, 350, 40000, 1, 800], knight: [4, 750, 15000, 2, 800], rook: [1, 1000, 20000, 3, 1500], king: [0, 450, 10000, 1, 800], queen: [24, 250, 20000, 1, 2250] }; // 탄창 (킹은 검이라 0), 공격 간격, 능력 대기시간, 피해, 장전 시간
 const MASTER = new URLSearchParams(location.search).has("master"); // 시험용: 셋 다 해금된 것으로 친다
 const TRIAL = /[?&](room|only|boss|master|hero)\b/.test(location.search); // 시험용 주소로 연 판은 기록하지 않는다
-const TALLY_KEY = "chesshooter.pawn", tally = { room: 0, knight: 0, promo: 0, boss: 0, kroom: 0, kleap: 0, ktour: 0, rook: 0, rroom: 0, rdrag: 0, rkill: 0, king: 0, groom: 0, kparry: 0, klast: 0 };
+const TALLY_KEY = "chesshooter.pawn", tally = { room: 0, knight: 0, promo: 0, boss: 0, kroom: 0, kleap: 0, ktour: 0, rook: 0, rroom: 0, rdrag: 0, rkill: 0, king: 0, groom: 0, kparry: 0, klast: 0, queen: 0, qroom: 0, qkiss: 0, qpierce: 0 };
 try { Object.assign(tally, JSON.parse(localStorage.getItem(TALLY_KEY))); } catch {} // 저장을 막아 둔 브라우저나 깨진 기록이면 처음부터
-const ROOM_KEY = { pawn: "room", knight: "kroom", rook: "rroom", king: "groom" }; // 말마다 도달한 방을 적는 자리
+const ROOM_KEY = { pawn: "room", knight: "kroom", rook: "rroom", king: "groom", queen: "qroom" }; // 말마다 도달한 방을 적는 자리
 const mastered = (m) => MASTER || tally[m.key] >= m.need;
-let crowned = false, under = false, rage = false, fork = false, smother = false, tour = false, backrank = false, skewer = false, battery = false, tempo = false, stalemate = false, gambit = false; // 이번 판에 켜진 전용 강화 (MASTERY 순서)
+let crowned = false, under = false, rage = false, fork = false, smother = false, tour = false, backrank = false, skewer = false, battery = false, tempo = false, stalemate = false, gambit = false, kiss = false, london = false, discover = false; // 이번 판에 켜진 전용 강화 (MASTERY 순서)
 let skipped = false, unlock = null; // Shift+N으로 건너뛴 판인가 (도달한 방을 기록하지 않는다) / 해금 알림 { name, t: 남은 시간 }
 let slain = 0, runFrom = { ...tally }, resultSkip = false; // 결과 화면용: 이번 판에 처치한 수 / 판을 시작할 때의 기록 / 연출을 건너뛰었는가
 function record(key, v) {
-  const m = [...MASTERY[hero], ...(hero === "pawn" ? [KNIGHT_GOAL] : []), ROOK_GOAL, KING_GOAL].find((o) => o.key === key); // 다른 말의 조건이면 없다
+  const m = [...MASTERY[hero], ...(hero === "pawn" ? [KNIGHT_GOAL] : []), ROOK_GOAL, KING_GOAL, QUEEN_GOAL].find((o) => o.key === key); // 다른 말의 조건이면 없다
   if (TRIAL || !m || v <= tally[key]) return;
   const was = mastered(m);
   tally[key] = v;
   try { localStorage.setItem(TALLY_KEY, JSON.stringify(tally)); } catch {}
   if (!was && mastered(m)) { unlock = { name: m.name, t: 3000 }; sfx("chime"); }
 }
-function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; beat = 0; finisher = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; frost = aura = 0; coldMs = 6000; icy = crush = false; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; [tempo, stalemate, gambit] = hero === "king" ? on : off; for (const u of UPS) u.lv = 0; }
+function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; beat = 0; finisher = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; frost = aura = 0; coldMs = 6000; icy = crush = false; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; [tempo, stalemate, gambit] = hero === "king" ? on : off; [kiss, london, discover] = hero === "queen" ? on : off; for (const u of UPS) u.lv = 0; }
 function choose(i) { const u = pick[i]; sfx("chime"); u.lv++; u.apply(); picked = true; chosen = { i, at: performance.now() }; } // 카드는 사라지는 연출이 끝난 뒤 치운다 (update)
 // 총알 아이콘 9x9, 왼쪽 위로 45도 기울었다. 둥근 구리 탄두(t 몸통, s 반짝임, T 그늘) + 광택 줄이 있는 황동 탄피(h b d) + 홈(r)과 바닥 테
 const BULLET = [
@@ -257,9 +262,11 @@ const DIRS = { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0] };
 
 const room = { cols: 8, rows: 8 }; // 방마다 크기가 다르다
 const cv = document.getElementById("c"), g = cv.getContext("2d");
-const img = (src) => Object.assign(new Image(), { src });
+const ART = 2; // 있던 그림 파일을 고치면 1 올린다. 브라우저가 저장해 둔 예전 그림을 쓰지 않게 한다
+const img = (src) => Object.assign(new Image(), { src: `${src}?v=${ART}` });
 const pawn = img("assets/white_pawn.png"), foePawn = img("assets/black_pawn.png"), foeRook = img("assets/black_rook.png"), foeKnight = img("assets/black_knight.png"), logoImg = img("assets/logo.png"), queenImg = img("assets/white_queen.png"), rookImg = img("assets/white_rook.png"), knightImg = img("assets/white_knight.png"), shellImg = img("assets/shell.png");
 const cannon = { up: img("assets/cannon_up.png"), right: img("assets/cannon_right.png"), down: img("assets/cannon_down.png") }; // 룩의 대포. 왼쪽은 오른쪽을 뒤집는다
+const minigun = Object.fromEntries(["up", "upright", "right", "downright", "down"].map((d) => [d, img(`assets/minigun_${d}.png`)])); // 퀸의 미니건. 총열이 도는 그림 두 장이 옆으로 붙어 있다. 왼쪽은 오른쪽을 뒤집는다
 const launcher = { up: img("assets/launcher_up.png"), right: img("assets/launcher_right.png"), down: img("assets/launcher_down.png") }; // 나이트의 유탄 발사기. 왼쪽은 오른쪽을 뒤집는다
 const SILHOUETTES = [foePawn, foeKnight, foePawn, foeRook, img("assets/black_bishop.png"), foePawn, img("assets/black_queen.png"), img("assets/black_king.png")]; // 메인화면 배경에 흘러가는 말들
 const foeBishop = img("assets/black_bishop.png");
@@ -493,6 +500,27 @@ let aim = JUMPS[4], shells = [], blasts = [], leap = null, hops = 0, combo = 0; 
 const knightly = () => hero === "knight" && mode !== "title"; // 메인화면에는 늘 폰이 선다
 const rooky = () => hero === "rook" && mode !== "title";
 const kingly = () => hero === "king" && mode !== "title";
+// 퀸: 마우스 쪽 여덟 방향 중 한 줄로 미니건을 쏜다. 특수 능력 엑스레이 동안 총알이 모두 꿰뚫는다
+const queenly = () => hero === "queen" && mode !== "title";
+const XRAY_MS = 3000, SPRAY_SLOW = 1 / 0.6; // 엑스레이의 길이 / 쏘는 동안 이동에 걸리는 시간 배수 (속도 40% 감소)
+let xray = 0, line8 = [0, -1]; // 엑스레이가 남은 시간 / 겨눈 방향
+const spraying = () => queenly() && reload <= 0 && (firing || cool > 0); // cool: 한 발씩 끊어 눌러도 감속을 피하지 못한다
+const sprayLag = () => spraying() && !(london && xray > 0) ? SPRAY_SLOW : 1;
+const touching = (x, y) => Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) <= 1;
+const queenHit = (cells, x, y) => kiss && touching(x, y) || discover && cells.cover >= 0 && cells.findIndex((c) => c[0] === x && c[1] === y) > cells.cover ? 2 : 1; // 미니건 한 발의 피해 배수. cover: 엑스레이 탄이 처음 꿰뚫은 칸의 차례
+const MINI = [["right", 9, 4, 18], ["downright", 5, 7, 12], ["down", 2, 7, 14], ["downright", -5, 7, 12], ["right", -9, 4, 18], ["upright", -7, -7, 13], ["up", 2, -10, 17], ["upright", 7, -7, 13]]; // 오른쪽부터 시계 방향으로: 그림, 몸에서 총 가운데까지 x와 y, 몸에서 총구까지 (한 축의 도트 수)
+const muzzle = ([dx, dy]) => { const d = MINI[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8][3]; return [dx * d, dy * d + (dy ? 0 : 3)]; }; // 옆으로 들 때는 왕관이 보이게 총을 낮춘다
+function drawMinigun(cx, cy) {
+  const k = (Math.round(gunAng / (Math.PI / 4)) % 8 + 8) % 8, [name, hx, hy] = MINI[k], im = minigun[name], w = im.width / 2, a = k * Math.PI / 4, since = spraying() ? FIRE_MS - cool : 1e9;
+  const kick = since < 60 ? 2 : since < 120 ? 1 : 0, spin = since < 1e9 && !paused ? performance.now() / 40 & 1 : 0;
+  g.save(); g.imageSmoothingEnabled = false;
+  g.translate(Math.round(cx * T + 8 + hx - Math.cos(a) * kick), Math.round(cy * T + 8 - LIFT + hy - Math.sin(a) * kick));
+  if (reload > RELOAD_MS - spinTime()) { const u = (RELOAD_MS - reload) / spinTime() - 1; g.rotate(Math.PI * 2 * (1 + 2.7 * u ** 3 + 1.7 * u ** 2)); } // 장전: 다른 총처럼 한 바퀴 돌린다
+  if (k > 2 && k < 6) g.scale(-1, 1);
+  g.drawImage(im, spin * w, 0, w, im.height, -(w >> 1), -(im.height >> 1), w, im.height);
+  g.restore();
+  if (shot && shot.t < 0.5) { const [mx, my] = muzzle(line8); g.drawImage(flash, cx * T + 8 + mx - 2, cy * T + 8 - LIFT + my - 2); }
+}
 // 룩: 바라보는 쪽 한 줄로 대포를 쏜다. 처음 만나는 적, 벽, 상자에서 멈춘다
 const DASH_MS = 40, DASH_DMG = 2, DASH_DAZE = 1500, GHOST_MS = 4000, GHOST_LAG = 100, GHOST_DMG = 0.5; // 캐슬링: 한 칸을 가는 시간, 벽에 부딪힌 적의 피해와 기절. 배터리: 잔상이 남는 시간, 잔상이 늦게 쏘는 시간, 잔상의 피해 비율
 let slide = null; // 캐슬링 중 { x0, y0, dx, dy, n: 달린 칸 수 (소수), end: 달릴 칸 수, haul: 끌려가는 적 [{ f, i: 처음 떨어진 칸 수 }], crates: 부술 상자 [{ o, i }], wall: 부딪힐 칸 }
@@ -574,7 +602,7 @@ function flipOf(image) {
   if (!flips.has(image)) { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = image.width; c.height = image.height; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(image, 0, 0); flips.set(image, c); }
   return flips.get(image);
 }
-const me = () => kingly() ? kingImg : rooky() ? rookImg : !knightly() ? pawn : aim[0] > 0 ? flipOf(knightImg) : knightImg; // 나이트 그림은 왼쪽을 본다
+const me = () => kingly() ? drawn ? mendedKing() : kingImg : rooky() ? rookImg : queenly() ? queenImg : !knightly() ? pawn : aim[0] > 0 ? flipOf(knightImg) : knightImg; // 나이트 그림은 왼쪽을 본다
 const toward = (mx, my) => ([a, b], [c, d]) => (c - a) * mx + (d - b) * my; // 마우스 쪽에 가까운 칸부터
 function leapTo() { // 내려앉을 칸. 겨눈 칸이 막혔으면 그 옆의 가장 가까운 칸. 적이 있는 칸은 짓밟는다
   return [...JUMPS].sort(toward(...aim)).map(([a, b]) => [p.x + a, p.y + b]).find(([x, y]) => x >= 0 && y >= 0 && x < room.cols && y < room.rows && !blocked(x, y) && !bossAt(x, y) && !deepAt(x, y) && !(foeAt(x, y) && foeAt(x, y).drop > 0));
@@ -611,7 +639,9 @@ function stepKnight(dt) {
   if (leap && (leap.t += dt / LEAP_MS) >= 1) leapLand();
 }
 // 킹의 오포지션: 검을 세운 동안 모든 공격을 막고, 막은 상대에게 한 번씩 피해를 돌려준다
-const GUARD_MS = 800, RIPOSTE = 3, PARRY_FX = 220, PARRY_STOP = 60, DRAWN_STOP = 350, DRAWN_MS = 1500; // 막는 시간, 받아치는 피해, 막아 낸 섬광, 그때와 스테일메이트에 멈칫하는 시간, STALEMATE 글자가 남는 시간
+const GUARD_MS = 800, RIPOSTE = 3, PARRY_FX = 220, PARRY_STOP = 60, DRAWN_STOP = 3000, DRAWN_MS = 3500; // 막는 시간, 받아치는 피해, 막아 낸 섬광, 그때와 스테일메이트에 멈추는 시간, STALEMATE 글자까지 사라지는 시간
+const DRAWN_CRACK = 300, DRAWN_GOLD = 1100, DRAWN_RAISE = 1550, DRAWN_TYPE = 1650, DRAWN_FLIP = 2200; // 스테일메이트의 장면: 금이 가고, 금빛으로 메워지고, 검을 세우고, 글자가 찍히고, 칸이 뒤집히며 색이 돌아온다
+const drawnT = () => drawnFx > 0 ? DRAWN_MS - drawnFx : Infinity; // 장면이 시작된 지 지난 시간
 function guardUp(free) { // free: 스테일메이트로 켜져 대기시간을 쓰지 않는다
   guard = GUARD_MS; guardFree = !!free; guarded = new Set(); parryFx = 0; sfx("powerup");
 }
@@ -645,7 +675,8 @@ function stepRipostes() {
   }
 }
 function useSkill() {
-  if (mode !== "play" || dead > 0 || p.drop > 0 || promo > 0 || leap || slide || guard > 0 || skillCd > 0) return;
+  if (mode !== "play" || dead > 0 || p.drop > 0 || promo > 0 || leap || slide || guard > 0 || xray > 0 || skillCd > 0) return;
+  if (queenly()) { if (reload <= 0) { xray = XRAY_MS; puff(p.x, p.y); shake = SHAKE_MS; sfx("powerup"); } return; }
   if (kingly()) return guardUp();
   if (rooky()) return slideStart();
   if (knightly()) return leapStart();
@@ -1179,7 +1210,7 @@ function hitPlayer(n = 1, by) { // 하트 n개를 잃는다. 다 잃으면 폰�
   if (shield) { shield = false; shieldFx = SHIELD_FX; p.hurt = HURT_MS; tremor = 80; sfx("snap"); return; } // 보호막이 대신 깨진다. 맞은 것처럼 잠깐 무적이 된다
   if (stalemate && !drawn && p.hp <= n) { // 스테일메이트: 한 판에 한 번, 체력 1로 버티고 그 공격부터 받아친다
     drawn = true; p.hp = 1; p.hurt = HURT_MS; guardUp(true); parry(by);
-    freeze = DRAWN_STOP; flashFx = 140; drawnFx = DRAWN_MS; shake = SHAKE_MS * 3; sfx("sting");
+    freeze = DRAWN_STOP; drawnFx = DRAWN_MS; parryFx = tremor = 0; shake = SHAKE_MS * 2; sfx("sting");
     return true;
   }
   p.hurt = HURT_MS; sfx("hurt");
@@ -1188,6 +1219,7 @@ function hitPlayer(n = 1, by) { // 하트 n개를 잃는다. 다 잃으면 폰�
   shatter(promo > 0 ? queenImg : me(), p);
   promo = 0;
   if (kingly()) shatter(whiteSword, p, 8, -4, 15, 15);
+  else if (queenly()) shatter(minigun.right, p, 0, 2, 19, 15);
   else if (rooky()) shatter(cannon.right, p, 0, 2, 15, 10);
   else if (knightly()) shatter(launcher.right, p, 0, 2, 17, 10);
   else for (const [dx] of diags(face)) shatter(gun, p, T / 2 + dx * 7 - 4, 2, 7, 8);
@@ -1317,7 +1349,7 @@ let mode = new URLSearchParams(location.search).has("room") || ONLY ? "play" : "
 let modeAt = 0; // 지금 화면으로 바뀐 시각. 바뀐 직후의 입력은 무시한다 (연타로 화면을 건너뛰지 않게)
 const SCREEN_LOCK = 400;
 const TITLE_SCROLL = 90; // 메인화면 배경 무늬가 1도트 흐르는 데 걸리는 시간 (ms)
-function setMode(m) { mode = m; resultSkip = false; modeAt = performance.now(); held = []; firing = false; queued = null; shot = null; reload = 0; cool = 0; shards = []; tracers = []; shells = []; balls = []; leap = slide = null; ghostT = 0; promo = 0; }
+function setMode(m) { mode = m; resultSkip = false; modeAt = performance.now(); held = []; firing = false; queued = null; shot = null; reload = 0; cool = 0; shards = []; tracers = []; shells = []; balls = []; leap = slide = null; ghostT = 0; promo = xray = 0; }
 const menu = () => mode === "title" || mode === "select"; // 흐르는 체스판 배경 위의 화면들
 // 메인화면, 말 고르는 창, GAME OVER에서: 다음 화면으로
 function advance() {
@@ -1358,7 +1390,7 @@ function reset() {
   slain = 0; runFrom = { ...tally };
   depth = START; skipped = false; unlock = null; lastBoss = null; startWait = 0; resetUps(); heal = false; healFx = 0; eliteRoom = ELITE;
   p = unit(0, 0, { hp: MAX_HP });
-  face = [0, -1]; gunAng = -Math.PI / 2; turn = null; ammo = AMMO; reload = 0; cool = 0; dead = 0; promo = 0; demote = 0; skillCd = 0; combo = 0; piercing = false; guard = 0; ripostes = []; parryFx = drawnFx = 0; drawn = false;
+  face = [0, -1]; gunAng = -Math.PI / 2; turn = null; ammo = AMMO; reload = 0; cool = 0; dead = 0; promo = xray = 0; demote = 0; skillCd = 0; combo = 0; piercing = false; guard = 0; ripostes = []; parryFx = drawnFx = freeze = 0; drawn = false;
   newRoom();
 }
 reset();
@@ -1594,6 +1626,8 @@ function hurtFoe(f, n) { // 적에게 피해를 주고, 죽었으면 true
   if (f.kind === "king") { killCalled(f); record("king", tally.king + 1); }
   if (f.kind === "knight") record("knight", tally.knight + 1);
   if (f.kind === "rook") record("rook", tally.rook + 1);
+  if (f.kind === "queen") record("queen", tally.queen + 1);
+  if (queenly()) record("qkiss", tally.qkiss + 1);
   if (promo > 0) { record("promo", tally.promo + 1); const more = Math.min(KILL_MS, extra); promo += more; extra -= more; }
   if (reload <= 0) ammo = Math.min(AMMO, ammo + loot); // 전리품. 장전 중에는 채우지 않는다
   if (p.hp < MAX_HP && Math.random() < leech) { p.hp++; healFx = HEALFX_MS; sfx("heal"); } // 흡혈: 확률로 하트 하나를 되찾는다
@@ -1606,7 +1640,7 @@ function spread(x, y) { // 파급: 치명타로 죽은 적의 주변 8칸에 피
   if (boss && cells.some((c) => bossAt(...c))) hurtBoss(1);
 }
 function hitCells(cells, sure, share = 1) { // 총알이 닿은 칸들의 적, 보스, 상자에 피해를 준다. sure: 확정 치명타(결정타), share: 피해 비율 (배터리의 잔상은 절반, 킹스 갬빗은 2배). 소수점은 버린다
-  const deal = (n) => Math.floor(n * POWER * share);
+  const deal = (n, x, y) => Math.floor(n * POWER * share * (queenly() ? queenHit(cells, x, y) : 1));
   for (const [x, y] of cells) {
     const f = foeAt(x, y);
     if (!f || f.drop > LAND) continue; // 공중에 떠 있는 적은 맞지 않는다
@@ -1614,7 +1648,7 @@ function hitCells(cells, sure, share = 1) { // 총알이 닿은 칸들의 적, �
     if (n > 1) crits.at(-1).im = pic(f);
     const ice = crush && f.ice > 0;
     if (ice) thaw(f);
-    const died = hurtFoe(f, deal(n)) || ice && foes.includes(f) && hurtFoe(f, 2); // 파쇄: 깨진 적은 피해 2를 더 받는다
+    const died = hurtFoe(f, deal(n, x, y)) || ice && foes.includes(f) && hurtFoe(f, 2); // 파쇄: 깨진 적은 피해 2를 더 받는다
     if (ice) iceBurst(f);
     if (!died && Math.random() < frost) chill(f);
     if (died && rooky()) record("rkill", tally.rkill + 1);
@@ -1623,9 +1657,9 @@ function hitCells(cells, sure, share = 1) { // 총알이 닿은 칸들의 적, �
     chainFrom(x, y, f);
   }
   const bc = boss && cells.find(([x, y]) => bossAt(x, y));
-  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(deal(n)); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); if (Math.random() < frost) chill(boss); } // 손은 한 번 쏠 때 한 번만 맞는다
+  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(deal(n, ...bc)); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); if (Math.random() < frost) chill(boss); } // 손은 한 번 쏠 때 한 번만 맞는다
   const parts = new Map(cells.map(([x, y]) => [deepAt(x, y), x, y]).filter((a) => a[0]).map((a) => [a[0], a]));
-  for (const [o, x, y] of parts.values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, deal(n), n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
+  for (const [o, x, y] of parts.values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, deal(n, ...cells.find((c) => deepAt(...c) === o)), n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
   if (parts.size && Math.random() < frost) chill(boss); // 톱니를 맞혀도 시계에 서리가 묻는다
   for (const [x, y] of cells) { // 상자는 맞으면 깜빡이고, 다 맞으면 부서져 길이 열린다
     const o = blocked(x, y);
@@ -1933,7 +1967,7 @@ function titleBg(now) {
 // 특수 능력 표시: 번개. 대기 중에는 어둡고 아래부터 차오른다. 다 차면 쓸 때까지 하얗게 깜빡인다. 쓰는 동안과 도약을 이어 뛸 수 있는 동안에는 위부터 줄어든다
 const BOLT = [".....oooo.", "....o###o.", "...o###o..", "..o###o...", ".o###oooo.", ".o######o.", ".oooo###o.", "...o###o..", "..o###o...", ".o###o....", ".o##o.....", ".ooo......"];
 function drawBolt(x0, y0, now) {
-  const on = promo > 0 || combo > 0 || leap || slide || guard > 0, ready = !on && skillCd <= 0, h = BOLT.length, f = guard > 0 ? guard / GUARD_MS : promo > 0 ? promo / PROMO_MS : leap || slide ? 1 : combo > 0 ? combo / COMBO_MS : 1 - skillCd / PROMO_CD;
+  const on = promo > 0 || combo > 0 || leap || slide || guard > 0 || xray > 0, ready = !on && skillCd <= 0, h = BOLT.length, f = guard > 0 ? guard / GUARD_MS : xray > 0 ? xray / XRAY_MS : promo > 0 ? promo / PROMO_MS : leap || slide ? 1 : combo > 0 ? combo / COMBO_MS : 1 - skillCd / PROMO_CD;
   BOLT.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === ".") return;
     const lit = (h - 1 - y) / h < f;
@@ -1965,13 +1999,15 @@ function drawStart(shift) { // 마우스를 올리면 밝아지고 양옆에 화
 }
 // 말 고르는 창: 가운데에 고른 말, 양옆에 아직 없는 말의 그림자, 아래에 전용 강화 세 칸. 칸에 마우스를 올리면 효과와 해금 조건이 뜬다
 const selTop = () => Math.round((PAD + view.h + PAD_B - 188) / 2);
-const slotBox = (i) => ({ x: Math.round(view.w / 2) - 120 + i * 82, y: selTop() + 76, w: 76, h: 58 }); // shortcut: 창이 도트로 240칸보다 좁으면 칸이 잘린다, 좁은 화면을 지원할 때 줄을 바꾼다
+const slotBox = (i) => ({ x: Math.round(view.w / 2) - 123 + i * 83, y: selTop() + 76, w: 80, h: 58 }); // shortcut: 창이 도트로 240칸보다 좁으면 칸이 잘린다, 좁은 화면을 지원할 때 줄을 바꾼다
 const overSlot = () => mouse ? MASTERY[hero].findIndex((_, i) => { const b = slotBox(i); return mouse[0] >= b.x && mouse[0] < b.x + b.w && mouse[1] >= b.y && mouse[1] < b.y + b.h; }) : -1;
 const CROWN = ["......k......", ".k...kwk...k.", "kwk..kyk..kwk", "kyyk.kyk.kyyk", "kyyykyyykyyyk", "kyyyyyyyyyyyk", "kyrryywyyrryk", "koyyyyyyyyyok", "koooooooooook", "kkkkkkkkkkkkk"];
 const RAGE = ["....k....", "...krk...", "...krk...", ".kkryrkk.", "krrywyrrk", ".kkryrkk.", "...krk...", "...krk...", "....k...."];
 const LOCK = ["..kkkkk..", ".kwwwwwk.", ".kwkkkwk.", ".kwk.kwk.", "kkkkkkkkk", "kyyyyyyyk", "kyyykyyyk", "kyyykyyyk", "koooooook", "kkkkkkkkk"];
 const GOLD_COLS = { k: "#1a1218", y: "#f0c85a", w: "#fff2c0", o: "#aa6e32", r: "#e0485a" };
 const FORK = ["kkk.......kkk", "krrk.....krrk", "krrrk...krrrk", "kkyyk...kyykk", "..kyyk.kyyk..", "...kyykyyk...", "....kyyyk....", ".....kyk.....", ".....kyk.....", "....kkykk....", "....kyyyk....", "....kkkkk...."];
+const LIPS = ["...kkk.kkk....", "..krrrkrrrk...", ".krRRrrrRrrk..", "krRwRrrrrrrrk.", "kddddkkkddddk.", ".krrrrrrrrrk..", "..krRRrrrdk...", "...kddddrk....", "....kkkkk....."];
+const BIGBEN = ["...kk...", "...kgk..", "..kggk..", "..kggdk.", ".kbbbbdk", ".kwwwwdk", ".kwkwwdk", ".kwkkwdk", ".kwwwwdk", ".kggggdk", ".kbdbddk", ".kbdbddk", ".kbdbddk", ".kbdbddk", "kggggggk", "kkkkkkkk"];
 const MASTER_ICONS = { pawn: [ // MASTERY와 같은 순서. 16x16 자리에 그린다
   (x, y) => dots(CROWN, x + 1, y + 3, GOLD_COLS),
   (x, y) => g.drawImage(knightImg, x, y),
@@ -1988,11 +2024,15 @@ const MASTER_ICONS = { pawn: [ // MASTERY와 같은 순서. 16x16 자리에 그�
   (x, y) => { for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i, j); if (d > 7.3) continue; g.fillStyle = d > 6.2 ? "#1a1218" : d > 5 ? "#f0c85a" : i >= 0 && Math.abs(i) + Math.abs(j) ? "#fff2c0" : "#8a6a50"; g.fillRect(x + 8 + i, y + 8 + j, 1, 1); } g.fillStyle = "#1a1218"; g.fillRect(x + 8, y + 4, 1, 5); g.fillRect(x + 8, y + 8, 4, 1); }, // 절반만 밝은 시계
   (x, y) => { g.drawImage(kingImg, x - 2, y); dots(HEART, x + 8, y + 8, { ...HEART_COLS, k: "#1a1218" }); }, // 하트 하나로 버티는 킹
   (x, y) => { dots(RAGE, x + 7, y - 1, { ...GOLD_COLS, y: "#ff8a5a" }); g.drawImage(whiteSword, x, y + 1); }, // 붉게 타는 검
+], queen: [
+  (x, y) => dots(LIPS, x + 1, y + 4, { k: "#1a1218", r: "#d8344e", R: "#ff6a7c", d: "#96203c", w: "#ffd2d6" }),
+  (x, y) => dots(BIGBEN, x + 4, y, { k: "#1a1218", g: "#d8a84a", h: "#fff2c0", b: "#a87c4a", d: "#6e4a20", w: "#ede4dc" }), // 런던의 시계탑
+  (x, y) => { g.drawImage(foeKing, x + 4, y); for (const [c, a, b, w, h] of [["#1a1218", 0, 1, 7, 14], ["#8a8494", 1, 2, 5, 12], ["#b8b2c0", 1, 2, 5, 2], ["#5e5868", 1, 7, 5, 1], ["#1a1218", 0, 8, 16, 4], ["#5ac8ff", 0, 9, 15, 2], ["#e6fbff", 0, 9, 15, 1]]) { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); } }, // 벽을 꿰뚫고 뒤의 킹을 맞히는 푸른 총알
 ] };
-const sideHeroes = () => ["rook", "knight", "bishop", "king"].map((k) => k === hero ? "pawn" : k); // 양옆 네 자리. 고른 말의 자리에는 폰이 선다
+const sideHeroes = () => ["rook", "knight", "queen", "king"].map((k) => k === hero ? "pawn" : k); // 양옆 네 자리. 고른 말의 자리에는 폰이 선다. 비숍을 넣을 때는 한 자리가 더 필요하다
 const sideBox = (i) => ({ x: Math.round(view.w / 2) + [-114, -70, 34, 78][i], y: selTop() + 24, w: 36, h: 36 });
 const overSide = () => mouse ? sideHeroes().findIndex((_, i) => { const b = sideBox(i); return mouse[0] >= b.x && mouse[0] < b.x + b.w && mouse[1] >= b.y && mouse[1] < b.y + b.h; }) : -1;
-const HERO_NAME = { pawn: "폰", knight: "나이트", rook: "룩", king: "킹" }, HERO_GOAL = { knight: KNIGHT_GOAL, rook: ROOK_GOAL, king: KING_GOAL };
+const HERO_NAME = { pawn: "폰", knight: "나이트", rook: "룩", king: "킹", queen: "퀸" }, HERO_GOAL = { knight: KNIGHT_GOAL, rook: ROOK_GOAL, king: KING_GOAL, queen: QUEEN_GOAL };
 const openHero = (k) => k === "pawn" || !!HERO_GOAL[k] && mastered(HERO_GOAL[k]);
 function pickHero() { // 옆의 말을 누르면 그 말이 가운데로 온다
   const k = sideHeroes()[overSide()];
@@ -2004,7 +2044,7 @@ function pickHero() { // 옆의 말을 누르면 그 말이 가운데로 온다
 // 고르는 창의 움직임. 모두 performance.now() 기준이다
 const SWAP_OUT = 90, SWAP_LAND = 210, SWAP_REST = 420, FLIP_MS = 160; // 있던 말이 납작해지는 끝, 새 말이 닿는 때, 다 펴지는 때, 강화 칸 하나가 뒤집히는 시간
 let swap = { from: "pawn", at: -1e9 }, stuck = { i: -1, at: -1e9 }, perch = { i: -1, at: -1e9 }; // 말 바꾸기 / 잠긴 말을 눌러 덜컹거리는 자리 / 마우스가 올라가 폴짝 뛰는 자리
-const heroPic = (k) => ({ knight: knightImg, rook: rookImg, king: kingImg })[k] || pawn;
+const heroPic = (k) => ({ knight: knightImg, rook: rookImg, king: kingImg, queen: queenImg })[k] || pawn;
 function drawPick(mid, foot, now) { // 가운데의 고른 말. foot: 받침의 바닥
   const t = Math.max(0, now - swap.at), old = t < SWAP_OUT;
   let sx = 1, sy = 1, up = 0;
@@ -2023,6 +2063,7 @@ function drawPick(mid, foot, now) { // 가운데의 고른 말. foot: 받침의 
   g.restore();
 }
 const SKILL_TEXT = {
+  queen: () => [`엑스레이: ${sec(XRAY_MS)}초 동안 총알이 적과 벽을 꿰뚫습니다`, `장전 중에는 사용할 수 없음, 대기시간 ${sec(PROMO_CD)}초`],
   king: () => ["오포지션: 0.8초 동안 공격을 막고 받아칩니다", `막아 낸 적에게 피해 3, 대기시간 ${sec(PROMO_CD)}초`],
   pawn: () => [`프로모션: ${sec(PROMO_MS)}초 동안 퀸이 되어 여덟 방향을 쏩니다`, `대기시간 ${sec(PROMO_CD)}초`],
   rook: () => ["캐슬링: 벽까지 돌진하며 길의 적을 끌고 갑니다", `벽에 부딪힌 적 기절, 즉시 장전, 대기시간 ${sec(PROMO_CD)}초`],
@@ -2036,7 +2077,7 @@ function drawSelect(H, now) {
   const side = trans ? -1 : overSide();
   if (side !== perch.i) perch = { i: side, at: now };
   sideHeroes().forEach((k, i) => {
-    const b = sideBox(i), on = openHero(k), im = { pawn, rook: on ? rookImg : foeRook, knight: on ? knightImg : foeKnight, bishop: SILHOUETTES[4], king: on ? kingImg : foeKing }[k];
+    const b = sideBox(i), on = openHero(k), im = { pawn, rook: on ? rookImg : foeRook, knight: on ? knightImg : foeKnight, bishop: SILHOUETTES[4], king: on ? kingImg : foeKing, queen: on ? queenImg : foeQueen }[k];
     plate(b.x, b.y, b.w, b.h, on ? "#3a1824" : "#1a1218", on ? i === side ? "#fff2c0" : "#aa6e32" : "#54444c", on ? "#6e4a20" : "#3a2c34");
     const h = Math.max(0, now - perch.at) / 260, hop = on && i === perch.i && h < 1 ? Math.round(5 * Math.sin(Math.PI * h)) : 0;
     const j = Math.max(0, now - stuck.at) / 300, rattle = i === stuck.i && j < 1 ? Math.round(2.4 * (1 - j) * Math.sin(j * 28)) : 0;
@@ -2146,7 +2187,7 @@ function drawHelp(H, now) {
 const FALL_AT = 750, COUNT_AT = 950, STAMP_AT = 1700, BAR_MS = 550;
 function resultPlan() {
   const cards = UPS.filter((u) => u.lv > 0);
-  const goals = [...MASTERY[hero], ...(hero === "pawn" && !MASTER && runFrom.boss < 1 ? [KNIGHT_GOAL] : []), ...[ROOK_GOAL, KING_GOAL].filter((m) => !MASTER && runFrom[m.key] < m.need)];
+  const goals = [...MASTERY[hero], ...(hero === "pawn" && !MASTER && runFrom.boss < 1 ? [KNIGHT_GOAL] : []), ...[ROOK_GOAL, KING_GOAL, QUEEN_GOAL].filter((m) => !MASTER && runFrom[m.key] < m.need)];
   const cardsAt = STAMP_AT + 250, barsAt = cardsAt + cards.length * 55 + 150, rows = Math.ceil(cards.length / 11);
   return { cards, goals, cardsAt, barsAt, rows, end: barsAt + goals.length * 160 + BAR_MS + 100, h: 78 + rows * 22 + goals.length * 13 + 32 };
 }
@@ -2646,7 +2687,7 @@ function drawUnit(image, u, sx, sy) {
 }
 
 // 폰 양옆의 권총 두 자루. 한 장짜리 그림을 뒤집거나 전치해서 네 대각선을 겨눈다 (손잡이는 항상 아래)
-function drawLauncher(cx, cy, fired = boomT) { // 유탄 발사기와 룩의 대포: 가장 가까운 방향의 그림을 골라 남은 각도만큼 돌린다
+function drawLauncher(cx, cy, fired = boomT) { if (queenly()) return drawMinigun(cx, cy); // 유탄 발사기와 룩의 대포: 가장 가까운 방향의 그림을 골라 남은 각도만큼 돌린다
   const a = gunAng, side = Math.round(a / (Math.PI / 2)), big = rooky() ? 1 : 0, im = (big ? cannon : launcher)[["right", "down", "right", "up"][(side % 4 + 4) % 4]], left = (side % 4 + 4) % 4 === 2;
   const kick = big ? Math.round(5 * Math.max(0, 1 - fired / 260) ** 2) : shot && shot.t < 0.7 ? 3 : 0, up = Math.sin(a) < 0;
   g.save(); g.imageSmoothingEnabled = false;
@@ -2810,6 +2851,56 @@ function drawGuard(cx, cy) { // 오포지션: 앞에 세운 검과 금빛 고리
     g.fillStyle = i % 2 ? "#ffd666" : "#ffffff"; g.fillRect(Math.round(x0 + Math.cos(a) * d), Math.round(y0 + Math.sin(a) * d), n, n);
   }
 }
+const KING_CRACK = [[12, 4], [11, 5], [10, 5], [9, 6], [9, 7], [8, 8], [7, 9], [7, 10], [6, 11], [5, 12], [4, 13], [3, 14], [8, 6], [7, 5], [6, 5], [5, 4], [8, 11], [9, 12], [10, 12], [11, 13], [12, 14]]; // 킹 그림에서 금이 가는 도트, 갈라지는 순서
+const HEART_CRACK = [[4, 2], [5, 3], [4, 4], [5, 5], [4, 6]];
+let mended = null;
+function mendedKing() { // 스테일메이트를 쓴 킹: 갈라졌던 자리가 금빛으로 메워져 있다
+  if (mended || !kingImg.complete) return mended || kingImg;
+  mended = document.createElement("canvas"); mended.width = mended.height = T;
+  const c = mended.getContext("2d"); c.drawImage(kingImg, 0, 0);
+  for (const [x, y] of KING_CRACK) { c.fillStyle = y < 8 ? "#ffd65a" : "#e8a838"; c.fillRect(x, y, 1, 1); }
+  return mended;
+}
+function drawStalemate(cx0, cy0, hx, hud) { // 판이 멈추고 킹만 색이 남는다. 화면의 다른 것을 모두 그린 뒤에 덮는다. hx, hud: 하트의 왼쪽과 위
+  const t = drawnT(), [px, py] = p.t >= BLINK ? [p.x, p.y] : [p.fx, p.fy], x0 = Math.round(px * T), y0 = Math.round(py * T) - LIFT;
+  const cracks = (list, x, y, h) => list.forEach(([i, j], n) => { // 금이 번지고, 아래에서 위로 금빛이 차오른다
+    if (t < DRAWN_CRACK + 600 * n / list.length) return;
+    const lit = t - DRAWN_GOLD - 350 * (1 - j / h);
+    g.fillStyle = lit < 0 ? "#3a1420" : lit < 120 ? "#ffffff" : "#ffd65a"; g.fillRect(x + i, y + j, 1, 1);
+  });
+  if (t < DRAWN_STOP) {
+    const dull = (x, y, w, h, a) => { g.globalCompositeOperation = "saturation"; g.globalAlpha = a; g.fillStyle = "#808080"; g.fillRect(x, y, w, h); g.globalCompositeOperation = "source-over"; g.globalAlpha = 0.45 * a; g.fillStyle = "#0e0a14"; g.fillRect(x, y, w, h); g.globalAlpha = 1; };
+    const come = Math.min(1, t / 250), far = Math.hypot(Math.max(px, room.cols - 1 - px), Math.max(py, room.rows - 1 - py)), quiver = t > DRAWN_CRACK && t < DRAWN_CRACK + 650 ? (t / 45 | 0) % 2 : 0;
+    g.save(); g.beginPath(); g.rect(0, 0, view.w + 1, hud); g.clip(); g.translate(-cx0, PAD - cy0);
+    if (t < DRAWN_FLIP) dull(cx0, cy0 - PAD, view.w + 1, hud, come);
+    else for (let y = Math.floor((cy0 - PAD) / T); y * T < cy0 + view.h; y++) for (let x = Math.floor(cx0 / T); x * T < cx0 + view.w + 1; x++) { // 킹의 칸부터 하나씩 뒤집히며 색이 돌아온다
+      const k = Math.max(0, Math.min(1, (t - DRAWN_FLIP - 620 * Math.min(1, Math.hypot(x - px, y - py) / far)) / 170)), thin = Math.round(T * (1 - k) / 2) * 2, [w, h] = (x + y) % 2 ? [T, thin] : [thin, T]; // 흰 칸은 양옆으로, 붉은 칸은 위아래로 납작해진다. 금테는 판 안에만
+      if (!thin) continue;
+      const left = x * T + (T - w) / 2, top = y * T + (T - h) / 2;
+      dull(left, top, w, h, 1);
+      if (k > 0 && x >= 0 && y >= 0 && x < room.cols && y < room.rows) { g.fillStyle = "#f0c85a"; g.fillRect(left, top, w, 1); g.fillRect(left, top + h - 1, w, 1); g.fillRect(left, top, 1, h); g.fillRect(left + w - 1, top, 1, h); }
+    }
+    const up = Math.max(0, Math.min(1, (t - DRAWN_RAISE) / 220)), rise = 1 - (1 - up) ** 3;
+    if (!up) drawSword(saber, px, py, "back");
+    g.drawImage(kingImg, x0 + quiver, y0); cracks(KING_CRACK, x0 + quiver, y0, T);
+    if (!up) drawSword(saber, px, py);
+    else { g.save(); g.translate(x0 + 8, y0 + 9 + Math.round(6 * (1 - rise))); g.rotate(-Math.PI / 4 + (1 - rise) * 1.2); g.drawImage(whiteSword, -7, -8); g.restore(); } // 막기(drawGuard)와 같은 자세로 끝난다
+    if (t > DRAWN_GOLD && t < DRAWN_GOLD + 900) for (let i = 0; i < 9; i++) { // 메워지며 떠오르는 금가루
+      const k = (t - DRAWN_GOLD - i * 45) / 480; if (k < 0 || k > 1) continue;
+      g.fillStyle = i % 3 ? "#ffd65a" : "#fff6d0"; g.fillRect(x0 + Math.round(1 + hash(i, 7) * 14), y0 + 14 - Math.round(k * (12 + hash(i, 8) * 10)), 1, 1);
+    }
+    g.restore();
+    dull(0, hud, view.w + 1, PAD_B, come * Math.min(1, (DRAWN_STOP - t) / 300));
+    drawHearts(HEART, 10, hx + quiver, hud + 1, 1, 1); cracks(HEART_CRACK, hx + quiver, hud + 1, 8);
+  }
+  const str = "STALEMATE", left = Math.round(view.w / 2 - textWidth(str) * 1.5);
+  g.save(); g.globalAlpha = Math.min(1, drawnFx / 400);
+  [...str].forEach((ch, i) => { // 한 글자씩 크게 떠 있다가 내려찍힌다
+    const age = t - DRAWN_TYPE - i * 70, big = age < 50 ? 5 : age < 90 ? 4 : 3;
+    if (age >= 0) textAt(ch, left + (textWidth(str.slice(0, i) + ch) - textWidth(ch)) * 3 - Math.round(textWidth(ch) * (big - 3) / 2), PAD + 8 - (big - 3) * 3, big, age < 120 ? "#ffffff" : "#f0c85a");
+  });
+  g.restore();
+}
 function drawSwing() { // 칼자국: 검끝을 따라 생긴 초승달이 꼬리부터 사라진다
   const s = saber;
   if (s.t >= TRAIL_MS) return;
@@ -2824,7 +2915,7 @@ function drawSwing() { // 칼자국: 검끝을 따라 생긴 초승달이 꼬리
   }
 }
 function turnGuns(dt) {
-  const want = knightly() ? Math.atan2(aim[1], aim[0]) : Math.atan2(face[1], face[0]);
+  const want = knightly() ? Math.atan2(aim[1], aim[0]) : queenly() ? Math.atan2(line8[1], line8[0]) : Math.atan2(face[1], face[0]);
   if (Math.cos(want - (turn ? turn.to : gunAng)) < 0.999) {
     turn = { from: gunAng, by: Math.atan2(Math.sin(want - gunAng), Math.cos(want - gunAng)), to: want, t: 0 }; // 가까운 쪽으로 돈다
   }
@@ -2888,7 +2979,12 @@ function update(dt) {
   dust = dust.filter((d) => d.t < 1);
   for (const c of craters) c.t += dt;
   craters = craters.filter((c) => c.t < CRATER_MS);
-  shake -= dt; tremor -= dt; shieldFx -= dt; parryFx -= dt; drawnFx -= dt;
+  shake -= dt; tremor -= dt; shieldFx -= dt; parryFx -= dt;
+  if (drawnFx > 0) {
+    const was = drawnT(), t = was + dt, on = (ms) => was < ms && t >= ms; drawnFx -= dt;
+    if ([0, 250, 500].some((ms) => on(DRAWN_CRACK + ms))) tremor = 90; // 금이 한 번씩 더 갈라질 때
+    if (on(DRAWN_STOP)) { parryFx = PARRY_FX; shake = SHAKE_MS * 2; sfx("snap"); } // 판이 다시 움직이며 받아친다
+  }
   if (unlock && !(boss && boss.intro > 0) && (unlock.t -= dt) <= 0) unlock = null;
   const clear = mode === "play" && !boss && !foes.length && !spawns.length && !waves.length && dead <= 0 && startWait <= 0;
   if ((clear || doorIn > 0) && doorIn < 1 && (doorIn = Math.min(1, doorIn + dt / DOOR_MS)) === 1) { for (const q of gates) puff(q.x, -1); shake = SHAKE_MS; sfx("slam"); } // 방을 다 비웠다: 닫힌 문이 위에서 쿵 내려앉는다
@@ -2913,15 +3009,16 @@ function update(dt) {
   const alive = dead <= 0 && !(p.drop > 0); // 떨어지는 동안은 움직이거나 쏘지 못한다
 
   for (const o of obstacles) o.hurt -= dt;
-  for (const u of [p, ...foes]) { u.hurt -= dt; if (u.t < 1) u.t = Math.min(1, u.t + dt / (MOVE_MS * (u !== p ? 1 : Math.max(reload > 0 ? RELOAD_SLOW : 1, inPool(p.x, p.y) || inPool(p.fx, p.fy) ? INK_SLOW : 1, 1 / (1 - clockSlow()))))); }
+  for (const u of [p, ...foes]) { u.hurt -= dt; if (u.t < 1) u.t = Math.min(1, u.t + dt / (MOVE_MS * (u !== p ? 1 : Math.max(reload > 0 ? RELOAD_SLOW : 1, sprayLag(), inPool(p.x, p.y) || inPool(p.fx, p.fy) ? INK_SLOW : 1, 1 / (1 - clockSlow()))))); }
   sinceMove += dt;
   if (alive && p.t === 1 && !leap && !slide && queued) { tryMove(queued); queued = null; }
-  else if (alive && p.t === 1 && held.length && sinceMove >= HOLD_MS) tryMove(DIRS[held.at(-1)]); // 꾹 누르면 계속 간다
+  else if (alive && p.t === 1 && held.length && sinceMove >= HOLD_MS * sprayLag()) tryMove(DIRS[held.at(-1)]); // 꾹 누르면 계속 간다
 
   if (mouse) { // 커서가 폰의 위아래와 좌우 중 더 많이 벗어난 쪽을 바라본다
     const mx = (mouse[0] + Math.round(cam.x)) / T - (p.x + 0.5), my = (mouse[1] - PAD + Math.round(cam.y)) / T - (p.y + 0.5);
     if (mx || my) face = Math.abs(mx) >= Math.abs(my) ? [Math.sign(mx), 0] : [0, Math.sign(my)];
     if ((mx || my) && !leap) aim = [...JUMPS].sort(toward(mx, my))[0];
+    if (mx || my) { const a = Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * Math.PI / 4; line8 = [Math.round(Math.cos(a)), Math.round(Math.sin(a))]; }
   }
 
   turnGuns(dt);
@@ -2933,6 +3030,7 @@ function update(dt) {
   promoAge += dt; demote -= dt;
   if (promo > 0 && !burst && promoAge >= SQUASH_MS) promoBurst();
   if (promo > 0 && (promo -= dt) <= 0) { promo = 0; skillCd = PROMO_CD; demote = DEMOTE_MS; puff(p.x, p.y); sfx("powerdown"); } // 프로모션이 끝난 순간부터 대기시간을 센다
+  else if (xray > 0) { if ((xray -= dt) <= 0) { xray = 0; skillCd = PROMO_CD; sfx("powerdown"); } }
   else if (skillCd > 0 && (foes.length || spawns.length || waves.length || boss) && (skillCd -= dt) <= 0) skillCd = 0;
   stepGuard(dt);
   stepKnight(dt);
@@ -2964,6 +3062,20 @@ function update(dt) {
       ammo--;
       shot = { t: 0, cells: [] };
       shells.push({ x0: p.x, y0: p.y, x: p.x + aim[0], y: p.y + aim[1], t: 0, sure });
+    } else if (queenly()) { // 끝까지 나가 처음 만나는 적이나 벽, 상자에서 멈춘다. 엑스레이 동안은 판 끝까지 모두 맞힌다
+      if (!(london && xray > 0)) ammo--;
+      const [dx, dy] = line8, [mx, my] = muzzle(line8), inside = (x, y) => x >= 0 && y >= 0 && x < room.cols && y < room.rows;
+      let n = 1;
+      shot = { t: 0, cells: [] };
+      for (; ; n++) { // 판 밖 첫 칸까지 살핀다. 심연의 눈과 촉수 밑동이 거기 있다
+        const x = p.x + dx * n, y = p.y + dy * n, stop = halts(x, y);
+        if (xray > 0 || stop) shot.cells.push([x, y]);
+        if (stop && !(xray > 0 && inside(x, y))) break;
+      }
+      const [ex, ey] = shot.cells.at(-1), bare = !inside(ex, ey) && !deepAt(ex, ey); // 맞힌 것 없이 판 끝에 닿았는가
+      shot.cells.cover = xray > 0 ? shot.cells.findIndex((c) => halts(...c)) : -1;
+      if (xray > 0 && shot.cells.filter(([x, y]) => foeAt(x, y) && !(foeAt(x, y).drop > LAND)).length > 1) record("qpierce", tally.qpierce + 1);
+      tracers.push({ x: p.x * T + 8 + mx, y: p.y * T + 8 - LIFT + my, dx, dy, n: Math.max(0, n * T - Math.max(Math.abs(mx), Math.abs(my)) - (bare ? 8 : 0)), t: 0, thin: true, ray: xray > 0 });
     } else if (rooky()) { // 포탄은 날아가 닿는 순간에 맞는다 (stepBalls)
       ammo--; tremor = 60;
       shot = { t: 0, cells: [] };
@@ -3066,7 +3178,7 @@ function frame(now) {
     for (let j = 0; j < 20; j += 2) { const half = Math.round((4 - w) + j * 0.45 * swing); g.fillStyle = `rgba(${light}, ${(0.3 + burst * 0.45) * swing * (1 - j / 20)})`; g.fillRect(x + 8 - half, y + 16 + j, 2 * half, 2); } // 바닥에 번지는 빛
   }
 
-  if (shot && promo <= 0) { // 맞은 칸이 번쩍였다가 사라진다. 프로모션은 칸이 많아 깜빡거리므로 탄 궤적으로만 보인다
+  if (shot && promo <= 0 && !queenly()) { // 맞은 칸이 번쩍였다가 사라진다. 프로모션은 칸이 많아 깜빡거리므로 탄 궤적으로만 보인다
     g.fillStyle = kingly() ? `rgba(255, 255, 255, ${0.35 * (1 - shot.t)})` : `rgba(255, 230, 140, ${0.6 * (1 - shot.t)})`;
     for (const [x, y] of shot.cells) if (x >= 0 && y >= 0 && x < room.cols && y < room.rows) g.fillRect(x * T, y * T, T, T);
   }
@@ -3074,12 +3186,12 @@ function frame(now) {
     const hop = (i) => b.hop ? Math.sin(Math.PI * i / b.n) * b.hop : 0; // 뛰어넘는 탄이 떠오른 높이
     const head = Math.min(b.n, b.t * SHOT_SPEED), flying = b.t * SHOT_SPEED < b.n;
     for (let i = Math.max(0, Math.ceil((b.t - TAIL_MS) * SHOT_SPEED)); i <= head; i++) { // 탄두에서 멀수록 가늘고 붉어진다
-      const a = 1 - (b.t - i / SHOT_SPEED) / TAIL_MS, w = a > 0.75 ? 4 : a > 0.45 ? 3 : a > 0.2 ? 2 : 1, px = Math.round(b.x + b.dx * i), py = Math.round(b.y + b.dy * i - hop(i));
-      g.fillStyle = `rgba(255, ${80 + 110 * a | 0}, 50, ${0.25 + 0.6 * a})`; g.fillRect(px - (w >> 1), py - (w >> 1), w, w);
-      if (a > 0.45) { g.fillStyle = "#fff4be"; g.fillRect(px - (a > 0.75), py - (a > 0.75), a > 0.75 ? 2 : 1, a > 0.75 ? 2 : 1); }
+      const a = 1 - (b.t - i / SHOT_SPEED) / TAIL_MS, w = b.thin ? a > 0.6 ? 2 : 1 : a > 0.75 ? 4 : a > 0.45 ? 3 : a > 0.2 ? 2 : 1, px = Math.round(b.x + b.dx * i), py = Math.round(b.y + b.dy * i - hop(i));
+      g.fillStyle = b.ray ? `rgba(${60 + 60 * a | 0}, ${150 + 80 * a | 0}, 255, ${0.25 + 0.6 * a})` : `rgba(255, ${80 + 110 * a | 0}, 50, ${0.25 + 0.6 * a})`; g.fillRect(px - (w >> 1), py - (w >> 1), w, w);
+      if (b.thin ? a > 0.8 : a > 0.45) { g.fillStyle = b.ray ? "#e6fbff" : "#fff4be"; g.fillRect(px - (a > 0.75), py - (a > 0.75), a > 0.75 ? 2 : 1, a > 0.75 ? 2 : 1); }
     }
     const hx = Math.round(b.x + b.dx * head), hy = Math.round(b.y + b.dy * head - hop(head));
-    if (flying) { g.fillStyle = "#fffbe8"; g.fillRect(hx - 2, hy - 2, 4, 4); continue; } // 탄두
+    if (flying) { const r = b.thin ? 1 : 2; g.fillStyle = "#fffbe8"; g.fillRect(hx - r, hy - r, r * 2, r * 2); continue; } // 탄두
     const u = (b.t - b.n / SHOT_SPEED) / HIT_MS; // 닿은 뒤: 한가운데가 번쩍이고 불꽃 여섯 개가 흩어진다
     if (u >= 1) continue;
     if (u < 0.3) { g.fillStyle = "#fffbe8"; g.fillRect(hx - 2, hy - 2, 5, 5); }
@@ -3276,19 +3388,19 @@ function frame(now) {
   };
   const drawP = () => {
     if (p.drop > 0) return drawDrop(me(), p);
-    if (dead > 0) return;
+    if (dead > 0 || drawnT() < DRAWN_STOP) return; // 스테일메이트의 장면에서는 drawStalemate가 그린다
     const cold = (im) => clockSlow() ? blueOf(im, Math.ceil(clockSlow() / CLOCK_SLOW * 6) / 10) : im; // 시계의 둔화에 걸리면 푸르게 물들고, 풀리는 만큼 옅어진다
     if (kingly()) {
       const [cx, cy] = p.t >= BLINK ? [p.x, p.y] : [p.fx, p.fy];
       const push = saber.left / SWING_MS * 4;
       g.save(); g.translate(Math.round(Math.cos(saber.base) * push), Math.round(Math.sin(saber.base) * push)); // 벨 때 앞으로 몸을 내밀었다 돌아온다
       if (!(guard > 0)) drawSword(saber, cx, cy, "back");
-      drawUnit(cold(kingImg), p);
+      drawUnit(cold(me()), p);
       if (guard > 0) drawGuard(cx, cy); else drawSword(saber, cx, cy);
       g.restore();
       return drawSwing();
     }
-    if (knightly() || rooky()) {
+    if (knightly() || rooky() || queenly()) {
       if (leap) { // 뛰어오른 나이트: 그림자는 바닥에 남고 몸은 포물선으로 날아간다
         const k = Math.min(1, leap.t), x = leap.x0 + (p.x - leap.x0) * k, y = leap.y0 + (p.y - leap.y0) * k, high = Math.sin(Math.PI * k) * 24 / T;
         g.fillStyle = "rgba(24, 8, 18, 0.4)"; g.fillRect(Math.round(x * T) + 4, Math.round(y * T) + 12, 8, 2);
@@ -3466,8 +3578,7 @@ function frame(now) {
     g.fillStyle = col;
     for (let i = 0; i < 5; i++) g.fillRect(ax - i, 2 + i, i * 2 + 1, 1);
   }
-  if (drawnFx > 0 && mode === "play") { g.save(); g.globalAlpha = Math.min(1, drawnFx / 400); label("STALEMATE", PAD + 8, 3, "#f0c85a"); g.restore(); }
-  else if (banner > 0) { // 웨이브 알림: 화면 위쪽 가운데에 두 배 크기로 떴다가 흐려진다
+  if (banner > 0 && !(drawnFx > 0)) { // 웨이브 알림: 화면 위쪽 가운데에 두 배 크기로 떴다가 흐려진다
     const str = boss || depth % BOSS_ROOM === 0 && !heal ? "BOSS" : `WAVE ${waveNo}/${waveTotal}`;
     g.save();
     g.globalAlpha = Math.min(1, banner / (BANNER_MS * 0.3));
@@ -3550,15 +3661,24 @@ function frame(now) {
   const fill = Math.max(0, (RELOAD_MS - spinTime() - reload) / (RELOAD_MS - spinTime()));
   const loaded = reload > 0 ? ammo + Math.floor(fill * (AMMO - ammo)) : ammo;
   const step = Math.min(BULLET_STEP, Math.floor((HW - 2 - textWidth(roomText) * 2 - 18) / AMMO)); // 탄창이 늘어 방 번호에 닿으면 총알을 촘촘히 겹친다
-  for (let i = AMMO - 1; i >= 0; i--) // 앞 총알이 뒤 총알 위에 오게 뒤에서부터
+  const belt = hero === "queen", half = Math.ceil(AMMO / 2); // 미니건은 총알이 많아 작은 총알을 두 줄로 놓는다
+  if (belt) for (let i = 0; i < AMMO; i++) {
+    const x = 1 + i % half * 4, y = hud + 11 + (i / half | 0) * 5, on = i < loaded;
+    g.fillStyle = on ? "#ffc8a0" : "#4a2a35"; g.fillRect(x, y, 3, 1);
+    g.fillStyle = on ? "#d8a84a" : "#4a2a35"; g.fillRect(x, y + 1, 3, 3);
+    if (on) { g.fillStyle = "#fff2c0"; g.fillRect(x, y + 1, 1, 3); }
+  }
+  else for (let i = AMMO - 1; i >= 0; i--) // 앞 총알이 뒤 총알 위에 오게 뒤에서부터
     BULLET.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch === ".") return;
       g.fillStyle = i < loaded ? (hero === "knight" ? SHELL_COLS : BULLET_COLS)[ch] : "#4a2a35";
       g.fillRect(1 + i * step + x, hud + 11 + y, 1, 1);
     }));
 
-  if (AMMO) drawBolt(AMMO * step + 4, hud + 6, now); else drawBolt(MAX_HP * 10 + 3, hud + 3, now); // 총알이 없는 킹은 하트 옆에
+  if (AMMO) drawBolt((belt ? half * 4 : AMMO * step) + 4, hud + 6, now); else drawBolt(MAX_HP * 10 + 3, hud + 3, now); // 총알이 없는 킹은 하트 옆에
   g.restore();
+
+  if (drawnFx > 0 && mode === "play") drawStalemate(cx0, cy0, Math.round((view.w - HW) / 2), hud);
 
   const H = PAD + view.h + PAD_B, blinkOn = (now / 450 | 0) % 2 === 0;
   if (pick) drawCards(H);
