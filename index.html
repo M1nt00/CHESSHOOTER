@@ -103,19 +103,20 @@ const spinTime = () => RELOAD_MS * 0.475; // 그중 처음에 권총이 몸 쪽�
 const PICK_WAIT = 700, PICK_LOCK = 450; // PICK_WAIT: 마지막 적을 잡고 카드가 뜨기까지, PICK_LOCK: 뜬 직후 클릭을 무시하는 시간 (카드가 다 올라올 때까지. 쏘던 클릭으로 고르지 않게)
 const PICK_IN = 240, PICK_STAGGER = 80, PICK_OUT = 380, ELITE_OUT = 750; // 카드 한 장이 올라오는 시간, 장마다 늦는 시간, 고른 뒤 사라지는 시간 (정예 카드는 더 길다)
 const sec = (ms) => +(ms / 1000).toFixed(2); // 0.30 → 0.3
-const canCrit = () => crit > 0 || opener;
+const armed = () => hero !== "king"; // 총을 쓰는 말인가. 검에는 탄창과 장전이 없어 그 카드들이 나오지 않는다
+const canCrit = () => crit > 0 || finisher;
 const UPS = [ // tip: 마우스를 올리면 카드 아래에 뜨는 설명 (무슨 강화인지, 지금 값 → 고른 뒤 값). 한 번에 완성되는 카드는 첫 줄만
-  { name: "탄창", desc: "+2", max: 2, lv: 0, apply() { AMMO += 2; ammo += 2; }, tip: () => ["최대 탄창 수가 증가합니다", `${AMMO}발 → ${AMMO + 2}발`] },
+  { name: "탄창", desc: "+2", max: 2, lv: 0, need: armed, apply() { AMMO += 2; ammo += 2; }, tip: () => ["최대 탄창 수가 증가합니다", `${AMMO}발 → ${AMMO + 2}발`] },
   { name: "공격 속도", desc: "+25%", max: 3, lv: 0, apply() { FIRE_MS = FIRE_BASE / (1 + 0.25 * this.lv); }, tip() { return ["공격 속도가 증가합니다", `${25 * this.lv}% → ${25 * this.lv + 25}%`]; } },
-  { name: "빠른 장전", desc: "-20%", max: 3, lv: 0, apply() { RELOAD_MS = RELOAD_BASE * (1 - 0.2 * this.lv); RELOAD_SLOW = 100 / (25 + 15 * this.lv); }, tip() { return ["장전 시간과 장전 중 이동 감속이 감소합니다", `장전 시간 ${20 * this.lv}% → ${20 * this.lv + 20}%, 이동 감속 ${75 - 15 * this.lv}% → ${60 - 15 * this.lv}%`]; } },
+  { name: "빠른 장전", desc: "-20%", max: 3, lv: 0, need: armed, apply() { RELOAD_MS = RELOAD_BASE * (1 - 0.2 * this.lv); RELOAD_SLOW = 100 / (25 + 15 * this.lv); }, tip() { return ["장전 시간과 장전 중 이동 감속이 감소합니다", `장전 시간 ${20 * this.lv}% → ${20 * this.lv + 20}%, 이동 감속 ${75 - 15 * this.lv}% → ${60 - 15 * this.lv}%`]; } },
   { name: "최대 체력", desc: "+1", max: 2, lv: 0, apply() { MAX_HP++; p.hp++; }, tip: () => ["최대 체력이 증가합니다", `${MAX_HP}칸 → ${MAX_HP + 1}칸`] }, // 늘어난 칸은 채워서 준다
   { name: "흡혈", desc: "+5%", max: 4, lv: 0, apply() { leech += 0.05; }, tip: () => ["적 처치 시 일정 확률로 체력을 회복합니다", `${Math.round(leech * 100)}% → ${Math.round(leech * 100) + 5}%`] },
   { name: "치명타", desc: "+5%", max: 10, lv: 0, apply() { crit += 0.05; }, tip: () => ["일정 확률로 2배의 피해를 주는 치명타가 발생합니다", `${Math.round(crit * 100)}% → ${Math.round(crit * 100) + 5}%`] },
   { name: "한 발에 한 놈", desc: "70%", max: 1, lv: 0, need: canCrit, apply() { triple = 0.7; }, tip: () => ["치명타 발동 시 70% 확률로 3배의 피해를 줍니다"] }, // need: 치명타가 터질 수 있어야 카드에 나온다
-  { name: "첫 발", desc: "치명타", max: 1, lv: 0, apply() { opener = true; }, tip: () => ["장전 후 첫 사격은 반드시 치명타가 발생합니다"] },
+  { name: "결정타", desc: "치명타", max: 1, lv: 0, apply() { finisher = true; }, tip: () => ["4번째 사격마다 반드시 치명타가 발생합니다"] },
   { name: "파급", desc: "피해 1", max: 1, lv: 0, need: canCrit, apply() { splash = true; }, tip: () => ["치명타로 적 처치 시 대상 주변 8칸의 적에게 피해 1을 줍니다"] },
   { name: "보호막", desc: "1회", max: 1, lv: 0, apply() { hasShield = shield = true; }, tip: () => ["방마다 첫 피격을 한 번 막습니다"] },
-  { name: "전리품", desc: "+1", max: 2, lv: 0, apply() { loot++; }, tip: () => ["적 처치 시 총알을 채웁니다", `${loot}발 → ${loot + 1}발`] },
+  { name: "전리품", desc: "+1", max: 2, lv: 0, need: armed, apply() { loot++; }, tip: () => ["적 처치 시 총알을 채웁니다", `${loot}발 → ${loot + 1}발`] },
   { name: "연쇄 번개", desc: "+10%", max: 5, lv: 0, apply() { chain += 0.1; }, tip: () => ["적중 시 일정 확률로 가까운 적 2명에게 피해 1을 줍니다", `${Math.round(chain * 100)}% → ${Math.round(chain * 100) + 10}%`] },
   { name: "낙뢰", desc: "피해 1", max: 5, lv: 0, apply() { skyT = skyMs(++sky); }, tip: () => ["반경 2칸 내에 일정 시간마다 피해 1을 주는 낙뢰를 떨어트립니다", sky ? `${sec(skyMs(sky))}초 → ${sec(skyMs(sky + 1))}초` : `${sec(skyMs(1))}초마다`] },
   { name: "과부하", desc: "기절", max: 1, lv: 0, need: () => chain > 0 || sky > 0, apply() { overload = true; }, tip: () => ["낙뢰와 번개에 맞은 적이 0.75초 동안 기절합니다"] },
@@ -134,7 +135,7 @@ let hasShield = false, shield = false, shieldFx = 0; // 보호막 카드를 가�
 const SHIELD_FX = 320;
 let crit = 0;  // 총알이 치명타(피해 2배)가 될 확률
 let triple = 0; // 치명타가 피해 3배가 될 확률
-let opener = false, primed = false; // 첫 발 카드를 가졌는가, 장전을 마쳐 다음 사격이 반드시 치명타인가
+let finisher = false, beat = 0; // 결정타 카드를 가졌는가, 그 뒤로 쏜 수 (장전하거나 방을 옮겨도 이어서 센다)
 let splash = false; // 파급 카드를 가졌는가
 let loot = 0;   // 전리품: 적을 잡을 때마다 채워지는 총알 수
 let chain = 0, chainN = 2, volt = false; // 연쇄 번개: 맞힐 때 튈 확률, 튀는 대상 수, 고압 전류(번개도 치명타) 카드를 가졌는가
@@ -149,7 +150,7 @@ let crits = []; // 치명타가 터진 자리의 번쩍임 { x, y, t, big: 3배�
 const CRIT_MS = 620, WAVE_MS = 460;
 const critStop = (big) => big ? 65 : 40; // 맞는 순간 게임이 멈칫하는 시간
 const CRIT_HOLD = 120; // 멈칫이 풀린 뒤에도 빛줄기가 그대로 남아 있는 시간
-function rollCrit(x, y, sure, o) { // 치명타면 그 칸에 번쩍임을 남기고 2(확률로 3)를, 아니면 1을 돌려준다. sure(첫 발)는 굴리지 않으니 확률 보정도 건드리지 않는다. o: 맞는 상대
+function rollCrit(x, y, sure, o) { // 치명타면 그 칸에 번쩍임을 남기고 2(확률로 3)를, 아니면 1을 돌려준다. sure(결정타)는 굴리지 않으니 확률 보정도 건드리지 않는다. o: 맞는 상대
   const c = crit + (o.hp >= o.max ? weak : 0) + (rage && promo > 0 ? 0.25 : 0);
   const hit = sure || Math.random() < c * (1 + critDebt);
   if (!sure) critDebt += c - hit;
@@ -171,30 +172,35 @@ const MASTERY = { pawn: [
   { key: "rroom", need: 20, name: "백랭크 메이트", tip: "벽에 부딪힌 적에게 주는 피해가 3으로 증가합니다", goal: "룩으로 20번 방 도달" },
   { key: "rdrag", need: 10, name: "스큐어", tip: "캐슬링 직후 첫 포탄이 한 줄의 적을 모두 꿰뚫습니다", goal: "한 번에 적 3마리 이상 끌고 가기 10번" },
   { key: "rkill", need: 60, name: "배터리", tip: "캐슬링 후 뒤에 잔상이 생겨 4초 동안 함께 공격합니다", goal: "대포로 적 60마리 처치" },
+], king: [
+  { key: "kparry", need: 35, name: "템포", tip: "공격을 막아 내면 대기시간의 절반을 돌려받습니다", goal: "받아치기 35회 성공" },
+  { key: "groom", need: 20, name: "스테일메이트", tip: "한 판에 한 번 체력 1로 버티고 오포지션이 발동합니다", goal: "킹으로 20번 방 도달" },
+  { key: "klast", need: 10, name: "킹스 갬빗", tip: "체력이 1칸일 때 베기 피해가 2로 증가합니다", goal: "체력 1칸으로 방 10번 클리어" },
 ] };
 const KNIGHT_GOAL = { key: "boss", need: 1, name: "나이트", goal: "폰으로 첫 보스 처치" }; // 나이트의 해금 조건. 강화와 같은 방식으로 기록한다
 const ROOK_GOAL = { key: "rook", need: 25, name: "룩", goal: "적 룩 25마리 처치" }; // 룩의 해금 조건. 어느 말로 잡아도 쌓인다
-let hero = ["knight", "rook"].find((k) => k === new URLSearchParams(location.search).get("hero")) || "pawn"; // 고른 말
+const KING_GOAL = { key: "king", need: 10, name: "킹", goal: "적 킹 10마리 처치" }; // 킹의 해금 조건. 룩처럼 어느 말로든 쌓인다
+let hero = ["knight", "rook", "king"].find((k) => k === new URLSearchParams(location.search).get("hero")) || "pawn"; // 고른 말
 let FIRE_BASE = 350, CD_BASE = 40000, POWER = 1, RELOAD_BASE = 800; // 말마다 다른 값: 강화 전 공격 간격, 능력 대기시간, 장전 시간 (카드의 퍼센트는 여기에 곱한다), 한 발의 피해
-const STATS = { pawn: [6, 350, 40000, 1, 800], knight: [4, 750, 15000, 2, 800], rook: [1, 1000, 12000, 3, 1500] }; // 탄창, 공격 간격, 능력 대기시간, 피해, 장전 시간
+const STATS = { pawn: [6, 350, 40000, 1, 800], knight: [4, 750, 15000, 2, 800], rook: [1, 1000, 20000, 3, 1500], king: [0, 450, 10000, 1, 800] }; // 탄창 (킹은 검이라 0), 공격 간격, 능력 대기시간, 피해, 장전 시간
 const MASTER = new URLSearchParams(location.search).has("master"); // 시험용: 셋 다 해금된 것으로 친다
 const TRIAL = /[?&](room|only|boss|master|hero)\b/.test(location.search); // 시험용 주소로 연 판은 기록하지 않는다
-const TALLY_KEY = "chesshooter.pawn", tally = { room: 0, knight: 0, promo: 0, boss: 0, kroom: 0, kleap: 0, ktour: 0, rook: 0, rroom: 0, rdrag: 0, rkill: 0 };
+const TALLY_KEY = "chesshooter.pawn", tally = { room: 0, knight: 0, promo: 0, boss: 0, kroom: 0, kleap: 0, ktour: 0, rook: 0, rroom: 0, rdrag: 0, rkill: 0, king: 0, groom: 0, kparry: 0, klast: 0 };
 try { Object.assign(tally, JSON.parse(localStorage.getItem(TALLY_KEY))); } catch {} // 저장을 막아 둔 브라우저나 깨진 기록이면 처음부터
-const ROOM_KEY = { pawn: "room", knight: "kroom", rook: "rroom" }; // 말마다 도달한 방을 적는 자리
+const ROOM_KEY = { pawn: "room", knight: "kroom", rook: "rroom", king: "groom" }; // 말마다 도달한 방을 적는 자리
 const mastered = (m) => MASTER || tally[m.key] >= m.need;
-let crowned = false, under = false, rage = false, fork = false, smother = false, tour = false, backrank = false, skewer = false, battery = false; // 이번 판에 켜진 전용 강화 (MASTERY 순서)
+let crowned = false, under = false, rage = false, fork = false, smother = false, tour = false, backrank = false, skewer = false, battery = false, tempo = false, stalemate = false, gambit = false; // 이번 판에 켜진 전용 강화 (MASTERY 순서)
 let skipped = false, unlock = null; // Shift+N으로 건너뛴 판인가 (도달한 방을 기록하지 않는다) / 해금 알림 { name, t: 남은 시간 }
 let slain = 0, runFrom = { ...tally }, resultSkip = false; // 결과 화면용: 이번 판에 처치한 수 / 판을 시작할 때의 기록 / 연출을 건너뛰었는가
 function record(key, v) {
-  const m = [...MASTERY[hero], ...(hero === "pawn" ? [KNIGHT_GOAL] : []), ROOK_GOAL].find((o) => o.key === key); // 다른 말의 조건이면 없다
+  const m = [...MASTERY[hero], ...(hero === "pawn" ? [KNIGHT_GOAL] : []), ROOK_GOAL, KING_GOAL].find((o) => o.key === key); // 다른 말의 조건이면 없다
   if (TRIAL || !m || v <= tally[key]) return;
   const was = mastered(m);
   tally[key] = v;
   try { localStorage.setItem(TALLY_KEY, JSON.stringify(tally)); } catch {}
   if (!was && mastered(m)) { unlock = { name: m.name, t: 3000 }; sfx("chime"); }
 }
-function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; opener = primed = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; for (const u of UPS) u.lv = 0; }
+function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; beat = 0; finisher = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; [tempo, stalemate, gambit] = hero === "king" ? on : off; for (const u of UPS) u.lv = 0; }
 function choose(i) { const u = pick[i]; sfx("chime"); u.lv++; u.apply(); picked = true; chosen = { i, at: performance.now() }; } // 카드는 사라지는 연출이 끝난 뒤 치운다 (update)
 // 총알 아이콘 9x9, 왼쪽 위로 45도 기울었다. 둥근 구리 탄두(t 몸통, s 반짝임, T 그늘) + 광택 줄이 있는 황동 탄피(h b d) + 홈(r)과 바닥 테
 const BULLET = [
@@ -250,6 +256,7 @@ const SILHOUETTES = [foePawn, foeKnight, foePawn, foeRook, img("assets/black_bis
 const foeBishop = img("assets/black_bishop.png");
 const foeKing = img("assets/black_king.png");
 const foeQueen = img("assets/black_queen.png");
+const kingImg = img("assets/white_king.png"), whiteSword = img("assets/white_sword.png"); // 플레이어 킹과 그 검. 검은 아래 swordImg와 같은 크기와 방향
 const swordImg = img("assets/sword.png");     // 오른쪽 위 대각선을 겨눈 15x15
 const pic = (f) => { const im = { rook: foeRook, knight: foeKnight, bishop: foeBishop, king: foeKing, queen: foeQueen }[f.kind] || foePawn; return f.elite ? furyOf(im) : im; }; // 적의 종류에 맞는 그림
 // 정예 적: 능력치는 모두 같은 배수, 그림은 원래 그림을 18x18로 키우고 붉은 불꽃 테두리를 둘러 만든다
@@ -419,6 +426,8 @@ let tremor = 0;     // 약한 흔들림이 남은 시간 (퀸의 사격): 가끔
 let shake = 0;      // 화면 흔들림이 남은 시간
 let dead = 0;       // 플레이어가 부서진 뒤 다시 시작까지 남은 시간 (0이면 살아 있음)
 let gunAng = -Math.PI / 2; // 권총이 실제로 그려지는 각도
+let guard = 0, guardFree = false, guarded = new Set(), ripostes = [], parryFx = 0, drawn = false, drawnFx = 0; // 오포지션: 막는 시간이 남은 만큼, 대기시간을 안 쓰는가, 이번에 막은 상대들, 받아칠 상대들, 막아 낸 섬광 / 스테일메이트를 이미 썼는가, 글자가 남은 시간
+let cleared = false; // 이 방의 적을 다 잡았는가 (킹스 갬빗의 기록을 방마다 한 번만 센다)
 let promo = 0, skillCd = 0; // 프로모션이 남은 시간 / 다시 쓸 수 있기까지 남은 시간
 let ammo, reload;          // 남은 총알 / 장전이 끝나기까지 남은 시간 (0이면 장전 중 아님)
 let turn = null;           // 진행 중인 회전 { from, by, to, t: 0~1 }
@@ -474,8 +483,9 @@ const leapMax = () => tour ? 5 : 3;
 let aim = JUMPS[4], shells = [], blasts = [], leap = null, hops = 0, combo = 0; // 겨눈 칸 / 나는 유탄 / 터진 자리 { x, y, size, t: 0~1 } / 도약 중 { x0, y0, t: 0~1 } / 이어 뛴 횟수 / 다시 뛸 수 있는 남은 시간
 const knightly = () => hero === "knight" && mode !== "title"; // 메인화면에는 늘 폰이 선다
 const rooky = () => hero === "rook" && mode !== "title";
+const kingly = () => hero === "king" && mode !== "title";
 // 룩: 바라보는 쪽 한 줄로 대포를 쏜다. 처음 만나는 적, 벽, 상자에서 멈춘다
-const DASH_MS = 40, DASH_DMG = 2, DASH_DAZE = 1500, GHOST_MS = 4000, GHOST_LAG = 100; // 캐슬링: 한 칸을 가는 시간, 벽에 부딪힌 적의 피해와 기절. 배터리: 잔상이 남는 시간, 잔상이 늦게 쏘는 시간
+const DASH_MS = 40, DASH_DMG = 2, DASH_DAZE = 1500, GHOST_MS = 4000, GHOST_LAG = 100, GHOST_DMG = 0.5; // 캐슬링: 한 칸을 가는 시간, 벽에 부딪힌 적의 피해와 기절. 배터리: 잔상이 남는 시간, 잔상이 늦게 쏘는 시간, 잔상의 피해 비율
 let slide = null; // 캐슬링 중 { x0, y0, dx, dy, n: 달린 칸 수 (소수), end: 달릴 칸 수, haul: 끌려가는 적 [{ f, i: 처음 떨어진 칸 수 }], crates: 부술 상자 [{ o, i }], wall: 부딪힐 칸 }
 let piercing = false, ghostT = 0, ghostShot = 1e9; // 다음 포탄이 꿰뚫는가 (스큐어) / 잔상이 남은 시간 (배터리) / 잔상이 쏜 뒤 지난 시간
 const solidPart = (x, y) => bossAt(x, y) || deepAt(x, y) && !deepAt(x, y).gear; // 돌진을 막는 보스의 몸. 톱니는 튕겨 내고 지나간다
@@ -523,7 +533,7 @@ function slideEnd(s) {
   for (const { f } of s.haul) { f.held = false; if (foes.includes(f)) { puff(f.x, f.y); zap({ o: f }, backrank ? 3 : DASH_DMG, DASH_DAZE); } } // 킹이 죽으며 폰이 함께 사라질 수 있다
   const part = boss && deepAt(...s.wall);
   if (boss && (part && !part.gear || bossAt(...s.wall))) zap({ o: boss, part }, DASH_DMG);
-  reload = 0; ammo = AMMO; cool = 0; primed = opener; skillCd = PROMO_CD;
+  reload = 0; ammo = AMMO; cool = 0; skillCd = PROMO_CD;
   piercing = skewer; ghostT = battery ? GHOST_MS : 0;
 }
 const BALL_SPEED = 0.04; // 포탄이 1ms에 나는 칸 수 (1초에 40칸)
@@ -543,7 +553,7 @@ function stepBalls(dt) {
     while (b.i < b.n) {
       const x = b.x + b.dx * ++b.i, y = b.y + b.dy * b.i;
       if (!halts(x, y)) continue;
-      blasts.push({ x, y, size: 0.45, ms: 300, t: 0 }); tremor = 60; sfx("thud"); const through = b.pierce && foeAt(x, y); hitCells([[x, y]], b.sure);
+      blasts.push({ x, y, size: 0.45, ms: 300, t: 0 }); tremor = 60; sfx("thud"); const through = b.pierce && foeAt(x, y); hitCells([[x, y]], b.sure, b.echo ? GHOST_DMG : 1);
       if (!through) return false;
     }
     return true;
@@ -555,7 +565,7 @@ function flipOf(image) {
   if (!flips.has(image)) { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = image.width; c.height = image.height; x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(image, 0, 0); flips.set(image, c); }
   return flips.get(image);
 }
-const me = () => rooky() ? rookImg : !knightly() ? pawn : aim[0] > 0 ? flipOf(knightImg) : knightImg; // 나이트 그림은 왼쪽을 본다
+const me = () => kingly() ? kingImg : rooky() ? rookImg : !knightly() ? pawn : aim[0] > 0 ? flipOf(knightImg) : knightImg; // 나이트 그림은 왼쪽을 본다
 const toward = (mx, my) => ([a, b], [c, d]) => (c - a) * mx + (d - b) * my; // 마우스 쪽에 가까운 칸부터
 function leapTo() { // 내려앉을 칸. 겨눈 칸이 막혔으면 그 옆의 가장 가까운 칸. 적이 있는 칸은 짓밟는다
   return [...JUMPS].sort(toward(...aim)).map(([a, b]) => [p.x + a, p.y + b]).find(([x, y]) => x >= 0 && y >= 0 && x < room.cols && y < room.rows && !blocked(x, y) && !bossAt(x, y) && !deepAt(x, y) && !(foeAt(x, y) && foeAt(x, y).drop > 0));
@@ -591,8 +601,40 @@ function stepKnight(dt) {
   if (combo > 0 && (combo -= dt) <= 0) { combo = 0; skillCd = PROMO_CD; }
   if (leap && (leap.t += dt / LEAP_MS) >= 1) leapLand();
 }
+// 킹의 오포지션: 검을 세운 동안 모든 공격을 막고, 막은 상대에게 한 번씩 피해를 돌려준다
+const GUARD_MS = 800, RIPOSTE = 3, PARRY_FX = 220, PARRY_STOP = 60, DRAWN_STOP = 350, DRAWN_MS = 1500; // 막는 시간, 받아치는 피해, 막아 낸 섬광, 그때와 스테일메이트에 멈칫하는 시간, STALEMATE 글자가 남는 시간
+function guardUp(free) { // free: 스테일메이트로 켜져 대기시간을 쓰지 않는다
+  guard = GUARD_MS; guardFree = !!free; guarded = new Set(); parryFx = 0; sfx("powerup");
+}
+function parry(by) { // 광선이나 톱니는 매 프레임 닿으므로 상대마다 한 번만 센다
+  if (guarded.has(by)) return;
+  guarded.add(by);
+  parryFx = PARRY_FX; tremor = 100; freeze = Math.max(freeze, PARRY_STOP); sfx("snap");
+  if (by) ripostes.push(by); // 적의 차례가 도는 중이라 바로 때리지 않고 stepRipostes에서 때린다
+}
+function stepGuard(dt) {
+  if (!(guard > 0) || (guard -= dt) > 0) return;
+  guard = 0;
+  skillCd = Math.max(0, (guardFree ? skillCd : PROMO_CD) - (tempo && guarded.size ? PROMO_CD / 2 : 0)); // 막기가 끝난 순간부터 대기시간을 센다
+}
+function stepRipostes() {
+  const all = ripostes; ripostes = [];
+  for (const o of all) {
+    const foe = o !== boss;
+    if (foe ? !foes.includes(o) : o.state === "dying" || o.state === "gone") continue; // 쏘고 나서 먼저 죽었다
+    const [x, y] = foe ? [o.x, o.y] : o.kind === "hand" ? [o.cx, o.cy] : [room.cols / 2 - 0.5, -1.5];
+    const a = Math.atan2(y - p.y, x - p.x);
+    let big = false;
+    if (!foe) { if (o.kind === "clock") hurtClock(o, RIPOSTE); else if (o.kind === "deep") hurtDeep(o, RIPOSTE); else hurtBoss(RIPOSTE); }
+    else { big = hurtFoe(o, RIPOSTE); if (!big && !o.strike) { o.kick = KICK_MS; o.kdir = [Math.sign(p.x - x), Math.sign(p.y - y)]; } }
+    cuts.push({ x, y, a, big: true, t: 0, from: [p.x, p.y] });
+    freeze = Math.max(freeze, big ? KILL_STOP : HIT_STOP);
+    record("kparry", tally.kparry + 1);
+  }
+}
 function useSkill() {
-  if (mode !== "play" || dead > 0 || p.drop > 0 || promo > 0 || leap || slide || skillCd > 0) return;
+  if (mode !== "play" || dead > 0 || p.drop > 0 || promo > 0 || leap || slide || guard > 0 || skillCd > 0) return;
+  if (kingly()) return guardUp();
   if (rooky()) return slideStart();
   if (knightly()) return leapStart();
   promo = PROMO_MS; promoAge = 0; extra = EXTRA_MS; burst = null; reload = 0; ammo = AMMO; cool = 0;
@@ -658,7 +700,7 @@ function deepUpdate(b, dt) {
     else t.a += dt;
     if (was < TENT_AT.lie && t.a >= TENT_AT.lie && t.a < TENT_AT.slide) { // 내려친 순간
       shake = SHAKE_MS * 2; sfx("slam");
-      for (const [x, y] of tentCells(t)) { puff(x, y); if (at(p, x, y)) hitPlayer(); }
+      for (const [x, y] of tentCells(t)) { puff(x, y); if (at(p, x, y)) hitPlayer(1, b); }
     }
     if (t.a >= TENT_AT.sink) tentGone(t); // 다 끌려 들어갔다
   }
@@ -691,7 +733,7 @@ function deepUpdate(b, dt) {
     if (o.sweep) { const k = Math.max(0, Math.min(1, (o.t - o.warn) / o.fire)), a = SWEEP_A + (Math.PI - 2 * SWEEP_A) * k; o.ang = o.sweep > 0 ? Math.PI - a : a; if (k) tremor = 40; }
     else if (was < EYE_AIM) o.ang += (Math.atan2(dy, dx) - o.ang) * (1 - Math.exp(-dt / 60));
     if (was < o.warn && o.t >= o.warn) { shake = SHAKE_MS * 2; sfx("laser"); }
-    if (o.t >= o.warn && !(o.sweep && p.y === room.rows - 1) && Math.abs(dx * Math.sin(o.ang) - dy * Math.cos(o.ang)) <= BEAM_HIT) hitPlayer();
+    if (o.t >= o.warn && !(o.sweep && p.y === room.rows - 1) && Math.abs(dx * Math.sin(o.ang) - dy * Math.cos(o.ang)) <= BEAM_HIT) hitPlayer(1, b);
     if (o.t >= o.warn + o.fire) { b.beam = null; b.beamWait = EYE_BEAM; }
   } else if (awake && b.lid <= 0 && (b.beamWait -= dt) <= 0) {
     const [ex, ey] = eyeAt();
@@ -874,9 +916,12 @@ function hurtGear(o, n, times) { // 다 맞으면 달아올라 시계로 날아�
   Object.assign(o, { fly: 0, n: GEAR.dmg * times }); tremor = 60; puff(o.x, Math.min(room.rows - 1, Math.max(0, Math.round(o.y))));
 }
 function clockHit(b, o) { // 튕긴 톱니가 시계판에 박힌다
-  const half = b.max / 2, was = b.hp;
   gearBreak({ ...o, x: b.cx - 0.5, y: -2.4 }); b.jolt = 260; shake = SHAKE_MS * 2;
-  hurtBoss(o.n);
+  hurtClock(b, o.n);
+}
+function hurtClock(b, n) {
+  const half = b.max / 2, was = b.hp;
+  hurtBoss(n);
   if (b.state === "clock" && was > half && b.hp <= half) { shatter(cutImg(clockImg, 0, 5 * 57, 54, 57), { x: 0, y: 0 }, b.cx * T - 27, -63, 54, 57); flashFx = 200; shake = SHAKE_MS * 4; sfx("sting"); // 2단계: 유리가 깨지고 하던 공격은 모두 끊긴다. 이미 튕겨 낸 톱니는 마저 날아온다
     for (const o of b.gears) if (o.fly < 0 && o.wait <= 0) gearBreak(o);
     Object.assign(b, { gears: b.gears.filter((o) => o.fly >= 0), act: "rage", cut: null, grab: null, slowT: 0, rage: { t: 0, from: { ...handAt } } });
@@ -888,7 +933,7 @@ function gearStep(b, o, dt, fast) {
   if (o.fly >= 0) { if ((o.fly += dt / GEAR_FLY) >= 1) { gone(); clockHit(b, o); } return; }
   if (o.wait > 0) { o.wait -= dt * fast; return; }
   o.y += o.dir * dt * fast / GEAR.ms;
-  if (dead <= 0 && gearOn(o, p.x, p.y)) hitPlayer();
+  if (dead <= 0 && gearOn(o, p.x, p.y)) hitPlayer(1, b);
   if (o.dir < 0) { if (o.y < -2) gone(); }
   else if (o.y > room.rows + 0.2) { if (fast > 1 && !o.again) Object.assign(o, { again: true, dir: -1, wait: GEAR_REWIND }); else gone(); }
 }
@@ -919,7 +964,7 @@ function clockUpdate(b, dt) {
     c.rows.forEach((y, i) => {
       const front = (t) => (t - cutAt(i)) / CUT_MS * room.cols, cell = i % 2 ? room.cols - 1 - p.x : p.x; // 날이 지나간 칸 수, 플레이어가 몇 번째 칸인가
       if (was < cutAt(i) && c.t >= cutAt(i)) { shake = SHAKE_MS; sfx("swipe"); }
-      if (dead <= 0 && p.y === y && front(was) <= cell && front(c.t) > cell) hitPlayer();
+      if (dead <= 0 && p.y === y && front(was) <= cell && front(c.t) > cell) hitPlayer(1, b);
     });
     if (c.t >= cutEnd(c) + CUT_HOME) Object.assign(b, { act: null, cut: null, wait: 700 });
   } else if (b.act === "slow") {
@@ -1088,7 +1133,7 @@ function bossUpdate(dt) {
       } else if (b.held && b.t >= PLACE_MOVE + PLACE_LOWER) { // 내려놓는다. 플레이어가 그 칸에 있으면 말에 찍히고 말은 부서진다
         b.held = false; puff(c.x, c.y); sfx("place");
         const { ms } = KIND[c.kind], hp = foeHp(c.kind), piece = unit(c.x, c.y, { kind: c.kind, hp, max: hp, wait: ms, tele: null, strike: null, ram: null, stun: 0, rest: 0, drop: 0 });
-        if (at(p, c.x, c.y) || foeAt(c.x, c.y)) { shatter(pic(piece), piece); if (at(p, c.x, c.y) && dead <= 0) hitPlayer(); }
+        if (at(p, c.x, c.y) || foeAt(c.x, c.y)) { shatter(pic(piece), piece); if (at(p, c.x, c.y) && dead <= 0) hitPlayer(1, b); }
         else foes.push(piece);
       } else if (b.t >= PLACE_MOVE + PLACE_LOWER + PLACE_UP) { b.q.shift(); Object.assign(b, { t: 0, held: true, sx: b.x, sy: b.y, first: false }); } // 다음 말을 집는다
       return;
@@ -1101,12 +1146,12 @@ function bossUpdate(dt) {
     if (b.act === "slam") sfx("boom2"); else { sfx("snap"); sfx("whoosh"); }
     if (b.act === "slam") for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) puff(b.cx + dx, b.cy + dy);
     if (b.act === "slam") for (const f of foes.filter((f) => bossAt(f.x, f.y))) { shatter(pic(f), f); foes.splice(foes.indexOf(f), 1); } // 깔린 말은 부서진다
-    if (b.act === "slam" && dead <= 0 && b.cells.some(([x, y]) => at(p, x, y))) hitPlayer();
+    if (b.act === "slam" && dead <= 0 && b.cells.some(([x, y]) => at(p, x, y))) hitPlayer(1, b);
   } else if (b.state === "down") {
     if (b.act === "flick") for (; b.n < Math.min(b.cells.length, b.t * FLICK_SPEED + 0.5); b.n++) { // 충격파가 닿는 칸마다 먼지가 일고, 거기 서 있으면 맞는다
       const [x, y] = b.cells[b.n];
       puff(x, y);
-      if (dead <= 0 && at(p, x, y)) { hitPlayer(); shake = SHAKE_MS * 2; }
+      if (dead <= 0 && at(p, x, y)) { hitPlayer(1, b); shake = SHAKE_MS * 2; }
     }
     if (b.t >= (b.act === "flick" ? FLICK_STAY : b.again ? SLAM_STAY2 : SLAM_STAY)) Object.assign(b, { state: "rise", t: 0 });
   } else if (b.t >= BOSS_RISE) {
@@ -1116,15 +1161,22 @@ function bossUpdate(dt) {
 }
 
 const dmg = (f) => f.elite ? FURY.dmg : 1;
-function hitPlayer(n = 1) { // 하트 n개를 잃는다. 다 잃으면 폰과 권총 두 자루가 함께 부서진다
+function hitPlayer(n = 1, by) { // 하트 n개를 잃는다. 다 잃으면 폰과 권총 두 자루가 함께 부서진다. by: 때린 적이나 보스. 오포지션으로 막았으면 true
+  if (guard > 0) { parry(by); return true; }
   if (p.hurt > 0 || leap || slide) return; // 맞아서 깜빡이는 동안과 도약, 캐슬링 중에는 무적
   if (shield) { shield = false; shieldFx = SHIELD_FX; p.hurt = HURT_MS; tremor = 80; sfx("snap"); return; } // 보호막이 대신 깨진다. 맞은 것처럼 잠깐 무적이 된다
+  if (stalemate && !drawn && p.hp <= n) { // 스테일메이트: 한 판에 한 번, 체력 1로 버티고 그 공격부터 받아친다
+    drawn = true; p.hp = 1; p.hurt = HURT_MS; guardUp(true); parry(by);
+    freeze = DRAWN_STOP; flashFx = 140; drawnFx = DRAWN_MS; shake = SHAKE_MS * 3; sfx("sting");
+    return true;
+  }
   p.hurt = HURT_MS; sfx("hurt");
   if ((p.hp = Math.max(0, p.hp - n)) > 0) return;
   sfx("defeat");
   shatter(promo > 0 ? queenImg : me(), p);
   promo = 0;
-  if (rooky()) shatter(cannon.right, p, 0, 2, 15, 10);
+  if (kingly()) shatter(whiteSword, p, 8, -4, 15, 15);
+  else if (rooky()) shatter(cannon.right, p, 0, 2, 15, 10);
   else if (knightly()) shatter(launcher.right, p, 0, 2, 17, 10);
   else for (const [dx] of diags(face)) shatter(gun, p, T / 2 + dx * 7 - 4, 2, 7, 8);
   dead = DEAD_MS;
@@ -1220,7 +1272,7 @@ function newRoom() {
   console.assert(waves.reduce((a, b) => a + b) === total, "웨이브 합이 적의 수와 다르다");
   Object.assign(p, { x: doorX(), y: room.rows - 1, fx: doorX(), fy: room.rows - 1, dx: 0, dy: 0, t: 1 });
   shield = hasShield; // 방마다 보호막이 다시 선다
-  foes = []; spawns = []; craters = []; open = false; doorIn = openT = 0; shot = null; queued = null; tracers = []; shells = []; balls = []; booms = []; boomT = 1e9; slide = null; ghostT = 0; blasts = []; leap = null; bolts = []; beams = []; pick = null; chosen = null; picked = false; pickWait = 0;
+  foes = []; spawns = []; craters = []; open = cleared = false; doorIn = openT = 0; shot = null; queued = null; tracers = []; shells = []; balls = []; booms = []; boomT = 1e9; slide = null; ghostT = 0; blasts = []; leap = null; bolts = []; beams = []; pick = null; chosen = null; picked = false; pickWait = 0;
   setGates(only);
   placeObstacles();
   grail = null; motes = [];
@@ -1294,7 +1346,7 @@ function reset() {
   slain = 0; runFrom = { ...tally };
   depth = START; skipped = false; unlock = null; lastBoss = null; startWait = 0; resetUps(); heal = false; healFx = 0; eliteRoom = ELITE;
   p = unit(0, 0, { hp: MAX_HP });
-  face = [0, -1]; gunAng = -Math.PI / 2; turn = null; ammo = AMMO; reload = 0; cool = 0; dead = 0; promo = 0; demote = 0; skillCd = 0; combo = 0; piercing = false;
+  face = [0, -1]; gunAng = -Math.PI / 2; turn = null; ammo = AMMO; reload = 0; cool = 0; dead = 0; promo = 0; demote = 0; skillCd = 0; combo = 0; piercing = false; guard = 0; ripostes = []; parryFx = drawnFx = 0; drawn = false;
   newRoom();
 }
 reset();
@@ -1401,8 +1453,8 @@ function ram(f) {
   if (foeAt(x, y)) return;
   f.strike = { x, y, t: 0 }; // 폰이 덮칠 때와 같은 박치기 동작
   if (at(p, x, y)) {
-    hitPlayer(dmg(f));
-    if (dead <= 0 && !slide && freeCell(x + dx, y + dy)) blink(p, x + dx, y + dy);
+    const parried = hitPlayer(dmg(f), f); // 막아 내면 밀려나지 않는다
+    if (!parried && dead <= 0 && !slide && freeCell(x + dx, y + dy)) blink(p, x + dx, y + dy);
   } else if (o && o.hp) breakCrate(o);
   else stun(f, STUN_MS);
 }
@@ -1447,10 +1499,10 @@ function pounce(f) {
   f.tele = null;
   f.wait = KNIGHT_MS;
   if (!at(p, x, y)) { if (!foeAt(x, y)) jump(f, x, y); return; }
-  hitPlayer(dmg(f));
+  const parried = hitPlayer(dmg(f), f); // 막아 내면 밀려나지 않고, 나이트가 튕겨 돌아간다
   const ax = Math.abs(x - f.x) > Math.abs(y - f.y) ? [Math.sign(x - f.x), 0] : [0, Math.sign(y - f.y)]; // 뛰어온 방향으로 먼저 밀어 본다
   const to = [ax, ...Object.values(DIRS)].map(([a, b]) => [x + a, y + b]).find((c) => freeCell(...c));
-  if (dead <= 0 && !slide && to) { blink(p, to[0], to[1]); jump(f, x, y); } else f.strike = { x, y, t: 0 };
+  if (!parried && dead <= 0 && !slide && to) { blink(p, to[0], to[1]); jump(f, x, y); } else f.strike = { x, y, t: 0 };
 }
 
 // 적 비숍의 한 수. 대각선으로만 다닌다 (처음 놓인 칸과 같은 색 칸만 밟는다).
@@ -1473,7 +1525,7 @@ function shootBolt(f) {
   const [dx, dy] = f.tele.dir;
   f.tele = null; f.wait = BISHOP_MS; f.rest = BISHOP_REST; sfx("bolt");
   f.kick = KICK_MS; f.kdir = [dx, dy];
-  bolts.push({ x0: f.x, y0: f.y, dx, dy, c: 0.4, n: 0, end: -1, age: 0, dmg: dmg(f) });
+  bolts.push({ x0: f.x, y0: f.y, dx, dy, c: 0.4, n: 0, end: -1, age: 0, dmg: dmg(f), by: f });
 }
 function stepBolts(dt) {
   for (const b of bolts) {
@@ -1483,7 +1535,7 @@ function stepBolts(dt) {
     while (b.end < 0 && b.n < Math.round(b.c)) { // 새로 들어선 칸마다 확인한다 (한 프레임에 여러 칸을 지나도 빠뜨리지 않는다)
       const x = b.x0 + b.dx * ++b.n, y = b.y0 + b.dy * b.n, o = blocked(x, y);
       if (x < 0 || y < 0 || x >= room.cols || y >= room.rows || o || foeAt(x, y)) { b.end = 0; b.c = b.n - 0.5; if (o && o.hp) breakCrate(o); }
-      else if (at(p, x, y) && dead <= 0) { b.end = 0; b.c = b.n; hitPlayer(b.dmg); }
+      else if (at(p, x, y) && dead <= 0) { b.end = 0; b.c = b.n; hitPlayer(b.dmg, b.by); }
     }
   }
   bolts = bolts.filter((b) => b.end < SPARK_MS);
@@ -1491,7 +1543,7 @@ function stepBolts(dt) {
     b.age += dt;
     if (b.t >= 0) { b.t += dt; continue; }
     b.c = Math.min(b.n, b.c + dt * BEAM_SPEED);
-    if (dead <= 0 && b.cells.some(([x, y], i) => i + 0.7 <= b.c && at(p, x, y))) hitPlayer(b.dmg); // 뻗는 동안은 빛줄기 전체가 닿는다
+    if (dead <= 0 && b.cells.some(([x, y], i) => i + 0.7 <= b.c && at(p, x, y))) hitPlayer(b.dmg, b.by); // 뻗는 동안은 빛줄기 전체가 닿는다
     if (b.c < b.n) continue;
     b.t = 0;
     const o = b.cells.length && blocked(...b.cells.at(-1));
@@ -1515,7 +1567,7 @@ function kingAct(f) {
 function slash(f) { // 예고가 끝났다: 주변 여덟 칸을 한꺼번에 벤다
   f.tele = null; f.wait = KING_MS; f.rest = KING_REST; f.slash = SLASH_MS; f.s0 = f.sa;
   shake = SHAKE_MS; sfx("swipe");
-  if (near(f) && dead <= 0) hitPlayer(dmg(f));
+  if (near(f) && dead <= 0) hitPlayer(dmg(f), f);
 }
 function kingCall(f) {
   f.call = KING_CALL;
@@ -1527,7 +1579,7 @@ function hurtFoe(f, n) { // 적에게 피해를 주고, 죽었으면 true
   f.hurt = HURT_MS; sfx("hit");
   if ((f.hp -= smother && f.stun > 0 ? n * 2 : n) > 0) return false;
   shatter(pic(f), f); foes.splice(foes.indexOf(f), 1); slain++;
-  if (f.kind === "king") killCalled(f);
+  if (f.kind === "king") { killCalled(f); record("king", tally.king + 1); }
   if (f.kind === "knight") record("knight", tally.knight + 1);
   if (f.kind === "rook") record("rook", tally.rook + 1);
   if (promo > 0) { record("promo", tally.promo + 1); const more = Math.min(KILL_MS, extra); promo += more; extra -= more; }
@@ -1541,21 +1593,22 @@ function spread(x, y) { // 파급: 치명타로 죽은 적의 주변 8칸에 피
   for (const c of cells) { const f = foeAt(...c); if (f && !(f.drop > LAND)) hurtFoe(f, 1); } // 킹이 죽으며 폰이 함께 사라질 수 있어 칸마다 새로 찾는다
   if (boss && cells.some((c) => bossAt(...c))) hurtBoss(1);
 }
-function hitCells(cells, sure) { // 총알이 닿은 칸들의 적, 보스, 상자에 피해를 준다. sure: 확정 치명타(첫 발)
+function hitCells(cells, sure, share = 1) { // 총알이 닿은 칸들의 적, 보스, 상자에 피해를 준다. sure: 확정 치명타(결정타), share: 피해 비율 (배터리의 잔상은 절반, 킹스 갬빗은 2배). 소수점은 버린다
+  const deal = (n) => Math.floor(n * POWER * share);
   for (const [x, y] of cells) {
     const f = foeAt(x, y);
     if (!f || f.drop > LAND) continue; // 공중에 떠 있는 적은 맞지 않는다
     const n = rollCrit(x, y, sure, f);
     if (n > 1) crits.at(-1).im = pic(f);
-    const died = hurtFoe(f, n * POWER);
+    const died = hurtFoe(f, deal(n));
     if (died && rooky()) record("rkill", tally.rkill + 1);
     if (died && n > 1 && splash) spread(x, y);
     if (n > 1) smite({ o: f, x, y });
     chainFrom(x, y, f);
   }
   const bc = boss && cells.find(([x, y]) => bossAt(x, y));
-  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(n * POWER); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); } // 손은 한 번 쏠 때 한 번만 맞는다
-  for (const [o, x, y] of new Map(cells.map(([x, y]) => [deepAt(x, y), x, y]).filter((a) => a[0]).map((a) => [a[0], a])).values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, n * POWER, n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
+  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(deal(n)); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); } // 손은 한 번 쏠 때 한 번만 맞는다
+  for (const [o, x, y] of new Map(cells.map(([x, y]) => [deepAt(x, y), x, y]).filter((a) => a[0]).map((a) => [a[0], a])).values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, deal(n), n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
   for (const [x, y] of cells) { // 상자는 맞으면 깜빡이고, 다 맞으면 부서져 길이 열린다
     const o = blocked(x, y);
     if (!o || !o.hp) continue;
@@ -1646,7 +1699,7 @@ function queenVolley(f, dt) {
     sfx("bolt"); f.kick = KICK_MS; f.kdir = [dx, dy];
     // 레이저: 퀸에게서 뻗어 나가는 빛줄기. 예고된 줄을 따라 상자 앞이나 벽까지 자란다
     const cells = lineCells(f, [dx, dy]), last = cells.length && blocked(...cells.at(-1));
-    beams.push({ x0: f.x, y0: f.y, dx, dy, cells, n: cells.length - (last ? 0.5 : -0.5), c: 0.4, t: -1, age: 0, dmg: dmg(f) }); // c: 지금 뻗은 길이(칸), t: 끝에 닿은 뒤 흐른 시간
+    beams.push({ x0: f.x, y0: f.y, dx, dy, cells, n: cells.length - (last ? 0.5 : -0.5), c: 0.4, t: -1, age: 0, dmg: dmg(f), by: f }); // c: 지금 뻗은 길이(칸), t: 끝에 닿은 뒤 흐른 시간
     tremor = 40; // 한 발마다 아주 짧고 약하게 떨린다
   });
   if (v.t >= 7 * QUEEN_GAP + TELE_MS) { f.volley = null; f.wait = QUEEN_MS; f.rest = QUEEN_REST; }
@@ -1708,7 +1761,7 @@ function foeUpdate(f, dt) {
     if (!at(p, x, y)) { if (!foeAt(x, y)) blink(f, x, y); return; } // 피했다: 적이 그 칸을 차지한다
     // 잡혔다: 적이 플레이어 칸으로 덮쳐 들어가 잠깐 멈췄다가(strike) 제자리로 튕겨 돌아온다
     f.strike = { x, y, t: 0 }; sfx("swipe");
-    hitPlayer(dmg(f));
+    hitPlayer(dmg(f), f);
   } else if ((f.wait -= f.stun > 0 ? dt : quick) <= 0) {
     f.wait = KIND[f.kind].ms;
     KIND[f.kind].act(f);
@@ -1831,7 +1884,7 @@ function titleBg(now) {
 // 특수 능력 표시: 번개. 대기 중에는 어둡고 아래부터 차오른다. 다 차면 쓸 때까지 하얗게 깜빡인다. 쓰는 동안과 도약을 이어 뛸 수 있는 동안에는 위부터 줄어든다
 const BOLT = [".....oooo.", "....o###o.", "...o###o..", "..o###o...", ".o###oooo.", ".o######o.", ".oooo###o.", "...o###o..", "..o###o...", ".o###o....", ".o##o.....", ".ooo......"];
 function drawBolt(x0, y0, now) {
-  const on = promo > 0 || combo > 0 || leap || slide, ready = !on && skillCd <= 0, h = BOLT.length, f = promo > 0 ? promo / PROMO_MS : leap || slide ? 1 : combo > 0 ? combo / COMBO_MS : 1 - skillCd / PROMO_CD;
+  const on = promo > 0 || combo > 0 || leap || slide || guard > 0, ready = !on && skillCd <= 0, h = BOLT.length, f = guard > 0 ? guard / GUARD_MS : promo > 0 ? promo / PROMO_MS : leap || slide ? 1 : combo > 0 ? combo / COMBO_MS : 1 - skillCd / PROMO_CD;
   BOLT.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === ".") return;
     const lit = (h - 1 - y) / h < f;
@@ -1882,11 +1935,15 @@ const MASTER_ICONS = { pawn: [ // MASTERY와 같은 순서. 16x16 자리에 그�
   (x, y) => { g.drawImage(foeKing, x - 2, y); g.fillStyle = "#1a1218"; g.fillRect(x + 10, y, 6, 16); for (let j = 0; j < 5; j++) for (const [a, w] of j % 2 ? [[11, 1], [13, 2]] : [[11, 2], [14, 1]]) { g.fillStyle = "#a89aa0"; g.fillRect(x + a, y + 1 + j * 3, w, 2); } }, // 벽에 몰린 킹
   (x, y) => { g.drawImage(foePawn, x - 4, y); g.drawImage(foePawn, x + 4, y); for (const [c, a, b, w, h] of [["#1a1218", 0, 8, 13, 4], ["#1a1218", 11, 6, 3, 8], ["#1a1218", 14, 8, 2, 4], ["#f0c85a", 0, 9, 13, 2], ["#f0c85a", 12, 7, 1, 6], ["#f0c85a", 13, 8, 1, 4], ["#fff2c0", 14, 9, 1, 2]]) { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); } }, // 둘을 꿰뚫는 화살
   (x, y) => { const a = g.globalAlpha; g.globalAlpha = a * 0.45; g.drawImage(rookImg, x - 4, y - 1); g.globalAlpha = a; g.drawImage(rookImg, x + 3, y); }, // 룩과 뒤에 선 잔상
+], king: [
+  (x, y) => { for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i, j); if (d > 7.3) continue; g.fillStyle = d > 6.2 ? "#1a1218" : d > 5 ? "#f0c85a" : i >= 0 && Math.abs(i) + Math.abs(j) ? "#fff2c0" : "#8a6a50"; g.fillRect(x + 8 + i, y + 8 + j, 1, 1); } g.fillStyle = "#1a1218"; g.fillRect(x + 8, y + 4, 1, 5); g.fillRect(x + 8, y + 8, 4, 1); }, // 절반만 밝은 시계
+  (x, y) => { g.drawImage(kingImg, x - 2, y); dots(HEART, x + 8, y + 8, { ...HEART_COLS, k: "#1a1218" }); }, // 하트 하나로 버티는 킹
+  (x, y) => { dots(RAGE, x + 7, y - 1, { ...GOLD_COLS, y: "#ff8a5a" }); g.drawImage(whiteSword, x, y + 1); }, // 붉게 타는 검
 ] };
 const sideHeroes = () => ["rook", "knight", "bishop", "king"].map((k) => k === hero ? "pawn" : k); // 양옆 네 자리. 고른 말의 자리에는 폰이 선다
 const sideBox = (i) => ({ x: Math.round(view.w / 2) + [-114, -70, 34, 78][i], y: selTop() + 24, w: 36, h: 36 });
 const overSide = () => mouse ? sideHeroes().findIndex((_, i) => { const b = sideBox(i); return mouse[0] >= b.x && mouse[0] < b.x + b.w && mouse[1] >= b.y && mouse[1] < b.y + b.h; }) : -1;
-const HERO_NAME = { pawn: "폰", knight: "나이트", rook: "룩" }, HERO_GOAL = { knight: KNIGHT_GOAL, rook: ROOK_GOAL };
+const HERO_NAME = { pawn: "폰", knight: "나이트", rook: "룩", king: "킹" }, HERO_GOAL = { knight: KNIGHT_GOAL, rook: ROOK_GOAL, king: KING_GOAL };
 const openHero = (k) => k === "pawn" || !!HERO_GOAL[k] && mastered(HERO_GOAL[k]);
 function pickHero() { // 옆의 말을 누르면 그 말이 가운데로 온다
   const k = sideHeroes()[overSide()];
@@ -1898,7 +1955,7 @@ function pickHero() { // 옆의 말을 누르면 그 말이 가운데로 온다
 // 고르는 창의 움직임. 모두 performance.now() 기준이다
 const SWAP_OUT = 90, SWAP_LAND = 210, SWAP_REST = 420, FLIP_MS = 160; // 있던 말이 납작해지는 끝, 새 말이 닿는 때, 다 펴지는 때, 강화 칸 하나가 뒤집히는 시간
 let swap = { from: "pawn", at: -1e9 }, stuck = { i: -1, at: -1e9 }, perch = { i: -1, at: -1e9 }; // 말 바꾸기 / 잠긴 말을 눌러 덜컹거리는 자리 / 마우스가 올라가 폴짝 뛰는 자리
-const heroPic = (k) => ({ knight: knightImg, rook: rookImg })[k] || pawn;
+const heroPic = (k) => ({ knight: knightImg, rook: rookImg, king: kingImg })[k] || pawn;
 function drawPick(mid, foot, now) { // 가운데의 고른 말. foot: 받침의 바닥
   const t = Math.max(0, now - swap.at), old = t < SWAP_OUT;
   let sx = 1, sy = 1, up = 0;
@@ -1917,6 +1974,7 @@ function drawPick(mid, foot, now) { // 가운데의 고른 말. foot: 받침의 
   g.restore();
 }
 const SKILL_TEXT = {
+  king: () => ["오포지션: 0.8초 동안 공격을 막고 받아칩니다", `막아 낸 적에게 피해 3, 대기시간 ${sec(PROMO_CD)}초`],
   pawn: () => [`프로모션: ${sec(PROMO_MS)}초 동안 퀸이 되어 여덟 방향을 쏩니다`, `대기시간 ${sec(PROMO_CD)}초`],
   rook: () => ["캐슬링: 벽까지 돌진하며 길의 적을 끌고 갑니다", `벽에 부딪힌 적 기절, 즉시 장전, 대기시간 ${sec(PROMO_CD)}초`],
   knight: () => ["도약: ㄱ자로 뛰어올라 주변 8칸을 내려찍습니다", `처치 시 다시 도약 (최대 ${leapMax()}번), 대기시간 ${sec(PROMO_CD)}초`],
@@ -1929,7 +1987,7 @@ function drawSelect(H, now) {
   const side = trans ? -1 : overSide();
   if (side !== perch.i) perch = { i: side, at: now };
   sideHeroes().forEach((k, i) => {
-    const b = sideBox(i), on = openHero(k), im = { pawn, rook: on ? rookImg : foeRook, knight: on ? knightImg : foeKnight, bishop: SILHOUETTES[4], king: SILHOUETTES[7] }[k];
+    const b = sideBox(i), on = openHero(k), im = { pawn, rook: on ? rookImg : foeRook, knight: on ? knightImg : foeKnight, bishop: SILHOUETTES[4], king: on ? kingImg : foeKing }[k];
     plate(b.x, b.y, b.w, b.h, on ? "#3a1824" : "#1a1218", on ? i === side ? "#fff2c0" : "#aa6e32" : "#54444c", on ? "#6e4a20" : "#3a2c34");
     const h = Math.max(0, now - perch.at) / 260, hop = on && i === perch.i && h < 1 ? Math.round(5 * Math.sin(Math.PI * h)) : 0;
     const j = Math.max(0, now - stuck.at) / 300, rattle = i === stuck.i && j < 1 ? Math.round(2.4 * (1 - j) * Math.sin(j * 28)) : 0;
@@ -2039,7 +2097,7 @@ function drawHelp(H, now) {
 const FALL_AT = 750, COUNT_AT = 950, STAMP_AT = 1700, BAR_MS = 550;
 function resultPlan() {
   const cards = UPS.filter((u) => u.lv > 0);
-  const goals = [...MASTERY[hero], ...(hero === "pawn" && !MASTER && runFrom.boss < 1 ? [KNIGHT_GOAL] : []), ...(!MASTER && runFrom.rook < ROOK_GOAL.need ? [ROOK_GOAL] : [])];
+  const goals = [...MASTERY[hero], ...(hero === "pawn" && !MASTER && runFrom.boss < 1 ? [KNIGHT_GOAL] : []), ...[ROOK_GOAL, KING_GOAL].filter((m) => !MASTER && runFrom[m.key] < m.need)];
   const cardsAt = STAMP_AT + 250, barsAt = cardsAt + cards.length * 55 + 150, rows = Math.ceil(cards.length / 11);
   return { cards, goals, cardsAt, barsAt, rows, end: barsAt + goals.length * 160 + BAR_MS + 100, h: 78 + rows * 22 + goals.length * 13 + 32 };
 }
@@ -2177,7 +2235,7 @@ const UP_ICONS = [ // UPS와 같은 순서. 카드 안 18x14 자리에 그린다
   (x, y) => dots(DROP, x + 5, y + 2, HEART_COLS),
   (x, y) => dots(BURST, x + 3, y + 1, { "#": "#f0c85a", W: "#ffffff", w: "#fff2c0" }), // 치명타: 터지는 금빛 섬광
   (x, y) => dots(SCOPE, x + 3, y + 1, { r: "#d8344a", "#": "#f0c85a", W: "#ffffff" }), // 한 발에 한 놈: 조준경
-  (x, y) => { dots(BULLET, x + 1, y + 4, BULLET_COLS); dots(SPARK, x + 10, y, { "#": "#f0c85a", W: "#ffffff" }); }, // 첫 발: 총알 + 섬광
+  (x, y) => { dots(BULLET, x + 1, y + 4, BULLET_COLS); dots(SPARK, x + 10, y, { "#": "#f0c85a", W: "#ffffff" }); }, // 결정타: 총알 + 섬광
   (x, y) => dots(RIPPLE, x + 3, y + 1, { o: "#ff9632", r: "#d8344a", W: "#ffffff" }), // 파급: 가운데에서 퍼지는 네모 충격파
   (x, y) => dots(SHIELD, x + 4, y + 1, { o: "#1e3250", b: "#5aa0e0", w: "#cfe8ff" }),
   (x, y) => { dots(BULLET, x + 1, y + 4, BULLET_COLS); dots(SKULL, x + 10, y, { "#": "#e8dfe8" }); }, // 전리품: 총알 + 해골
@@ -2600,8 +2658,81 @@ function drawSword(f, cx, cy, layer) {
     g.translate(Math.round(cx * T + T / 2 + Math.cos(b) * 11 * f.sr), Math.round(cy * T + T / 2 - LIFT + Math.sin(b) * 7 * f.sr));
     g.rotate(b + Math.PI / 4); // 그림은 오른쪽 위(-45도)를 겨누고 있다
     g.globalAlpha = i ? 0.5 - i * 0.1 : f.hurt > 0 && (f.hurt / 60 | 0) % 2 ? 0.25 : 1;
-    g.drawImage(i ? whiteOf(swordImg) : swordImg, -7, -8);
+    g.drawImage(i ? whiteOf(swordImg) : f === saber ? whiteSword : swordImg, -7, -8);
     g.restore();
+  }
+}
+// 플레이어 킹의 검: 바라보는 쪽의 한옆에 들고 있다가, 벨 때마다 반대쪽으로 넘긴다. side: 지금 벤 끝이 있는 쪽, left: 넘어가는 데 남은 시간, t: 베기 시작한 뒤 지난 시간
+const SWING_MS = 150, SWING_A = 1.05, TRAIL_MS = 240; // 검이 넘어가는 시간, 바라보는 쪽에서 양옆으로 벌어지는 각, 칼자국이 남는 시간
+const saber = { sa: 0, sr: 1, left: 0, side: 1, hurt: 0, t: 1e9, x: 0, y: 0, base: 0, hit: null };
+const HIT_AT = 40, HIT_STOP = 45, KILL_STOP = 75, CUT_FX = 200; // 베기 시작해 맞기까지, 맞혔을 때와 잡았을 때 게임이 멈칫하는 시간, 벤 자국이 남는 시간
+let cuts = []; // 벤 자국 { x, y, a: 검이 지나간 방향, big: 잡았는가, t }
+const desperate = () => gambit && p.hp === 1; // 킹스 갬빗이 켜진 상태
+function cutCells({ cells, sure }) {
+  if (shot) shot.cells = cells;
+  const struck = cells.filter(([x, y]) => foeAt(x, y) && !(foeAt(x, y).drop > LAND) || bossAt(x, y) || deepAt(x, y) || blocked(x, y) && blocked(x, y).hp), marks = struck.map(([x, y]) => [x, y, foeAt(x, y)]);
+  hitCells(cells, sure, desperate() ? 2 : 1);
+  if (!struck.length) return;
+  let killed = false;
+  for (const [x, y, f] of marks) {
+    const big = !!f && !foes.includes(f);
+    killed ||= big;
+    cuts.push({ x, y, a: Math.atan2(y - saber.y, x - saber.x) + saber.side * Math.PI / 2, big, t: 0 });
+    if (f && !big && !f.strike) { f.kick = KICK_MS; f.kdir = [Math.sign(saber.x - x), Math.sign(saber.y - y)]; } // 킹에게서 먼 쪽으로 움찔한다. 자리는 그대로다
+  }
+  freeze = Math.max(freeze, killed ? KILL_STOP : HIT_STOP); tremor = killed ? 140 : 90;
+}
+function stepSaber(dt) {
+  const s = saber;
+  s.t += dt; for (const c of cuts) c.t += dt; cuts = cuts.filter((c) => c.t < CUT_FX);
+  if (s.hit && s.t >= HIT_AT) { const h = s.hit; s.hit = null; cutCells(h); }
+  s.left = Math.max(0, s.left - dt); s.hurt = p.hurt;
+  const k = 1 - s.left / SWING_MS, e = 1 - (1 - k) ** 3;
+  s.sa = gunAng + s.side * SWING_A * (2 * e - 1);
+  s.sr = 1 + 0.25 * Math.sin(Math.PI * k);
+}
+function drawCut(c) { // 벤 자국: 적을 가르는 흰 선이 번쩍 그어졌다 가늘어지고, 검이 지나간 쪽으로 불티가 튄다
+  if (c.from && c.t < 120) { // 받아친 상대까지 뻗는 금빛 줄기
+    const x0 = c.from[0] * T + 8, y0 = c.from[1] * T + 7, x1 = c.x * T + 8, y1 = c.y * T + 7, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)), w = c.t < 60 ? 3 : 1;
+    for (const [o, col] of [[2, "#6e3a14"], [0, w > 1 ? "#fff6d0" : "#ffd666"]]) { g.fillStyle = col; for (let i = 8; i <= n; i++) g.fillRect(Math.round(x0 + (x1 - x0) * i / n - (w + o) / 2), Math.round(y0 + (y1 - y0) * i / n - (w + o) / 2), w + o, w + o); }
+  }
+  const k = c.t / CUT_FX, cx = c.x * T + 8, cy = c.y * T + 7, len = (c.big ? 15 : 11) * (0.6 + 0.4 * Math.min(1, k * 5)), w = (c.big ? 3.4 : 2.6) * (1 - k), dx = Math.cos(c.a), dy = Math.sin(c.a);
+  if (k < 0.65) for (const [r, col] of [[1.2, "#5a2a3c"], [0, "#ffffff"]]) for (let i = -len; i <= len; i += 0.5) {
+    const h = w * (1 - Math.abs(i) / len) + r, n = Math.round(h);
+    if (h < 0.5) continue;
+    g.fillStyle = col; g.fillRect(Math.round(cx + dx * i - n / 2), Math.round(cy + dy * i - n / 2), n, n);
+  }
+  for (let i = 0; i < (c.big ? 10 : 6); i++) {
+    const a = c.a + (hash(i, c.x + c.y * 7) - 0.5) * 1.5, d = 5 + (12 + 10 * hash(i, 5)) * (1 - (1 - k) ** 2), s = k < 0.4 ? 2 : 1;
+    if (k > 0.55 + 0.45 * hash(i, 9)) continue;
+    g.fillStyle = i % 3 ? "#ffd666" : "#ffffff"; g.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d * 0.85), s, s);
+  }
+}
+function drawGuard(cx, cy) { // 오포지션: 앞에 세운 검과 금빛 고리. 고리가 닳는 만큼 시간이 간다. 막아 내면 하얗게 번쩍이며 퍼진다
+  const x0 = Math.round(cx * T + 8), y0 = Math.round(cy * T + 8 - LIFT), left = guard / GUARD_MS, k = parryFx > 0 ? 1 - parryFx / PARRY_FX : 1;
+  for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
+    const d = Math.hypot(x, y), u = (Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1; // u: 맨 위에서 시계 방향으로 0 ~ 1
+    if (d > 13.3) continue;
+    g.fillStyle = d < 11.3 ? `rgba(255, 220, 120, ${0.12 + 0.5 * (1 - k)})` : u > left ? "rgba(110, 58, 20, 0.45)" : k < 0.5 ? "#ffffff" : d > 12.4 ? "#c8862c" : "#ffe08a";
+    g.fillRect(x0 + x, y0 + y, 1, 1);
+  }
+  g.save(); g.translate(x0, y0 + 1); g.rotate(-Math.PI / 4); g.drawImage(whiteSword, -7, -8); g.restore();
+  if (k < 1) for (let i = 0; i < 12; i++) { // 튕겨 나가는 불티
+    const a = i * Math.PI / 6 + hash(i, 3), d = 12 + 12 * (1 - (1 - k) ** 2) * (0.5 + hash(i, 4)), n = k < 0.5 ? 2 : 1;
+    g.fillStyle = i % 2 ? "#ffd666" : "#ffffff"; g.fillRect(Math.round(x0 + Math.cos(a) * d), Math.round(y0 + Math.sin(a) * d), n, n);
+  }
+}
+function drawSwing() { // 칼자국: 검끝을 따라 생긴 초승달이 꼬리부터 사라진다
+  const s = saber;
+  if (s.t >= TRAIL_MS) return;
+  const cx = s.x * T + 8, cy = s.y * T + 8 - LIFT, all = 2 * SWING_A + 0.3, head = all * (1 - (1 - Math.min(1, s.t / SWING_MS)) ** 3), tail = all * Math.max(0, (s.t - 60) / (TRAIL_MS - 60)) ** 1.5;
+  for (let y = -25; y <= 25; y++) for (let x = -25; x <= 25; x++) {
+    const d = Math.atan2(y, x) - s.base, a = s.side * Math.atan2(Math.sin(d), Math.cos(d)) + all / 2; // 0: 베기 시작한 쪽
+    if (a < tail || a > head) continue;
+    const u = (a - tail) / (head - tail), r = 23.5 - Math.hypot(x, y), thick = 7 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.1)); // 바깥 가장자리에서 안쪽으로
+    if (r < 0 || r > thick) continue;
+    g.fillStyle = desperate() ? r < 1 ? "#7a1a2c" : r < thick * 0.6 ? "#ffe0a0" : "#f0485a" : r < 1 ? "#5a5a8c" : r < thick * 0.6 ? "#ffffff" : "#b8bce0"; // 킹스 갬빗이 켜지면 붉게
+    g.fillRect(cx + x, cy + y, 1, 1);
   }
 }
 function turnGuns(dt) {
@@ -2669,7 +2800,7 @@ function update(dt) {
   dust = dust.filter((d) => d.t < 1);
   for (const c of craters) c.t += dt;
   craters = craters.filter((c) => c.t < CRATER_MS);
-  shake -= dt; tremor -= dt; shieldFx -= dt;
+  shake -= dt; tremor -= dt; shieldFx -= dt; parryFx -= dt; drawnFx -= dt;
   if (unlock && !(boss && boss.intro > 0) && (unlock.t -= dt) <= 0) unlock = null;
   const clear = mode === "play" && !boss && !foes.length && !spawns.length && !waves.length && dead <= 0 && startWait <= 0;
   if ((clear || doorIn > 0) && doorIn < 1 && (doorIn = Math.min(1, doorIn + dt / DOOR_MS)) === 1) { for (const q of gates) puff(q.x, -1); shake = SHAKE_MS; sfx("slam"); } // 방을 다 비웠다: 닫힌 문이 위에서 쿵 내려앉는다
@@ -2704,20 +2835,22 @@ function update(dt) {
   }
 
   turnGuns(dt);
+  stepSaber(dt);
 
   cool -= dt;
   if (shot && (shot.t += dt / FX_MS) >= 1) shot = null;
-  if (reload > 0 && (reload -= dt) <= 0) { reload = 0; ammo = AMMO; primed = opener; }
+  if (reload > 0 && (reload -= dt) <= 0) { reload = 0; ammo = AMMO; }
   promoAge += dt; demote -= dt;
   if (promo > 0 && !burst && promoAge >= SQUASH_MS) promoBurst();
   if (promo > 0 && (promo -= dt) <= 0) { promo = 0; skillCd = PROMO_CD; demote = DEMOTE_MS; puff(p.x, p.y); sfx("powerdown"); } // 프로모션이 끝난 순간부터 대기시간을 센다
   else if (skillCd > 0 && (foes.length || spawns.length || waves.length || boss) && (skillCd -= dt) <= 0) skillCd = 0;
+  stepGuard(dt);
   stepKnight(dt);
   stepSlide(dt);
   stepBalls(dt);
-  if (alive && firing && cool <= 0 && reload <= 0 && ammo > 0 && !leap && !slide) {
-    const sure = primed; primed = false;
-    cool = FIRE_MS; sfx("shot", 0.95 + Math.random() * 0.1);
+  if (alive && firing && cool <= 0 && reload <= 0 && (ammo > 0 || kingly()) && !leap && !slide && !(guard > 0)) {
+    const sure = finisher && ++beat % 4 === 0;
+    cool = FIRE_MS; sfx(kingly() ? "swipe" : "shot", 0.95 + Math.random() * 0.1);
     if (promo > 0) { // 여덟 방향으로 끝까지 나가, 처음 만나는 적이나 벽, 상자에서 멈춘다 (관통하지 않는다)
       shot = { t: 0, cells: [] };
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -2734,6 +2867,9 @@ function update(dt) {
         shot.cells.push([x, y]);
         tracers.push({ x: p.x * T + T / 2 + dx * 6, y: p.y * T + T / 2 - LIFT + dy * 6, dx: dx / 2, dy: dy / 2, n: 20, t: 0, hop: 9 });
       }
+    } else if (kingly()) { // 검: 앞칸과 그 양옆 대각선을 한꺼번에 벤다
+      shot = { t: 0, cells: [] };
+      Object.assign(saber, { hit: { sure, cells: [face, ...diags(face)].map(([dx, dy]) => [p.x + dx, p.y + dy]) }, side: -saber.side, left: SWING_MS, t: 0, x: p.x, y: p.y, base: Math.atan2(face[1], face[0]) });
     } else if (knightly()) { // 유탄은 벽과 말을 넘어가 떨어지는 순간에 맞는다 (stepKnight)
       ammo--;
       shot = { t: 0, cells: [] };
@@ -2750,11 +2886,12 @@ function update(dt) {
     }
     hitCells(shot.cells, sure);
   }
-  if (alive && ammo <= 0 && reload <= 0 && !shells.length && !balls.some((b) => !b.echo)) { reload = RELOAD_MS; sfx("reload"); } // 마지막 한 발이 닿으면 바로 장전한다. 그 한 발로 적을 잡아 전리품으로 채웠으면 이어서 쏜다
+  if (alive && !kingly() && ammo <= 0 && reload <= 0 && !shells.length && !balls.some((b) => !b.echo)) { reload = RELOAD_MS; sfx("reload"); } // 마지막 한 발이 닿으면 바로 장전한다. 그 한 발로 적을 잡아 전리품으로 채웠으면 이어서 쏜다
   if (alive && sky && (skyT -= dt) <= 0) { skyT = skyMs(sky); skyStrike(); }
 
   for (const f of [...foes]) foeUpdate(f, dt);
   if (boss) bossUpdate(dt);
+  if (ripostes.length) stepRipostes();
 
   // 예고가 끝나고 칸이 비어 있으면 적이 나온다. 첫 수는 서로 엇갈리게 한다
   for (const s of spawns) s.t = Math.min(1, s.t + dt / SPAWN_MS);
@@ -2765,6 +2902,7 @@ function update(dt) {
   });
   if (startWait > 0 && !(p.drop > 0)) startWait -= dt;
   if (!foes.length && !spawns.length && !boss && dead <= 0 && startWait <= 0) { // 웨이브를 다 잡았다: 다음 웨이브, 없으면 문이 열린다
+    if (!waves.length && !heal && !cleared) { cleared = true; if (p.hp === 1) record("klast", tally.klast + 1); }
     const bossRoom = depth % BOSS_ROOM === 0;
     const left = UPS.filter((u) => u.lv < u.max && (!u.need || u.need()) && (eliteRoom || bossRoom || !elite(u))); // 정예 카드는 정예 방과 보스 방에서만
     if (waves.length) spawnWave(waves.shift());
@@ -2837,7 +2975,7 @@ function frame(now) {
   }
 
   if (shot && promo <= 0) { // 맞은 칸이 번쩍였다가 사라진다. 프로모션은 칸이 많아 깜빡거리므로 탄 궤적으로만 보인다
-    g.fillStyle = `rgba(255, 230, 140, ${0.6 * (1 - shot.t)})`;
+    g.fillStyle = kingly() ? `rgba(255, 255, 255, ${0.35 * (1 - shot.t)})` : `rgba(255, 230, 140, ${0.6 * (1 - shot.t)})`;
     for (const [x, y] of shot.cells) if (x >= 0 && y >= 0 && x < room.cols && y < room.rows) g.fillRect(x * T, y * T, T, T);
   }
   for (const b of tracers) {
@@ -3047,6 +3185,16 @@ function frame(now) {
     if (p.drop > 0) return drawDrop(me(), p);
     if (dead > 0) return;
     const cold = (im) => clockSlow() ? blueOf(im, Math.ceil(clockSlow() / CLOCK_SLOW * 6) / 10) : im; // 시계의 둔화에 걸리면 푸르게 물들고, 풀리는 만큼 옅어진다
+    if (kingly()) {
+      const [cx, cy] = p.t >= BLINK ? [p.x, p.y] : [p.fx, p.fy];
+      const push = saber.left / SWING_MS * 4;
+      g.save(); g.translate(Math.round(Math.cos(saber.base) * push), Math.round(Math.sin(saber.base) * push)); // 벨 때 앞으로 몸을 내밀었다 돌아온다
+      if (!(guard > 0)) drawSword(saber, cx, cy, "back");
+      drawUnit(cold(kingImg), p);
+      if (guard > 0) drawGuard(cx, cy); else drawSword(saber, cx, cy);
+      g.restore();
+      return drawSwing();
+    }
     if (knightly() || rooky()) {
       if (leap) { // 뛰어오른 나이트: 그림자는 바닥에 남고 몸은 포물선으로 날아간다
         const k = Math.min(1, leap.t), x = leap.x0 + (p.x - leap.x0) * k, y = leap.y0 + (p.y - leap.y0) * k, high = Math.sin(Math.PI * k) * 24 / T;
@@ -3084,7 +3232,10 @@ function frame(now) {
     if (f.drop > 0) return drawDrop(pic(f), f);
     if (f.kick > 0) { // 쏜 반동: 탄의 반대쪽으로 확 젖혀지며 밀렸다가 천천히 돌아온다
       const k = (f.kick / KICK_MS) ** 2 * (f.kind === "queen" ? QUEEN_KICK : 1), [dx, dy] = f.kdir;
-      return drawPiece(pic(f), { dx: -dx, dy: -dy }, f.x - dx * k * KICK_BACK, f.y - dy * k * KICK_BACK, k, f.hurt > 0 && (f.hurt / 60 | 0) % 2 ? 0.25 : 1, true);
+      const bx = f.x - dx * k * KICK_BACK, by = f.y - dy * k * KICK_BACK, bladed = f.kind === "king";
+      if (bladed) drawSword(f, bx, by, "back");
+      drawPiece(pic(f), { dx: -dx, dy: -dy }, bx, by, k, f.hurt > 0 && (f.hurt / 60 | 0) % 2 ? 0.25 : 1, true);
+      return bladed && drawSword(f, bx, by, "front");
     }
     if (!a && f.kind === "king") { // 킹은 검을 든다: 위쪽으로 든 검은 킹 뒤에, 아래쪽은 앞에
       const kx = f.t >= BLINK ? f.x : f.fx, ky = f.t >= BLINK ? f.y : f.fy;
@@ -3100,6 +3251,7 @@ function frame(now) {
   };
   for (const u of [...foes.filter((f) => !f.strike), ...(boss && boss.gears || []), p].sort((a, b) => a.y - b.y)) u === p ? drawP() : u.gear ? drawGear(u) : drawF(u);
   foes.filter((f) => f.strike).forEach(drawF);
+  cuts.forEach(drawCut);
   if (boss && boss.kind === "deep") drawDeepTop();
   if (boss && boss.kind === "clock") drawClockTop();
   if (boss && boss.state === "warn") {
@@ -3219,7 +3371,8 @@ function frame(now) {
     g.fillStyle = col;
     for (let i = 0; i < 5; i++) g.fillRect(ax - i, 2 + i, i * 2 + 1, 1);
   }
-  if (banner > 0) { // 웨이브 알림: 화면 위쪽 가운데에 두 배 크기로 떴다가 흐려진다
+  if (drawnFx > 0 && mode === "play") { g.save(); g.globalAlpha = Math.min(1, drawnFx / 400); label("STALEMATE", PAD + 8, 3, "#f0c85a"); g.restore(); }
+  else if (banner > 0) { // 웨이브 알림: 화면 위쪽 가운데에 두 배 크기로 떴다가 흐려진다
     const str = boss || depth % BOSS_ROOM === 0 && !heal ? "BOSS" : `WAVE ${waveNo}/${waveTotal}`;
     g.save();
     g.globalAlpha = Math.min(1, banner / (BANNER_MS * 0.3));
@@ -3308,7 +3461,7 @@ function frame(now) {
       g.fillRect(1 + i * step + x, hud + 11 + y, 1, 1);
     }));
 
-  drawBolt(AMMO * step + 4, hud + 6, now);
+  if (AMMO) drawBolt(AMMO * step + 4, hud + 6, now); else drawBolt(MAX_HP * 10 + 3, hud + 3, now); // 총알이 없는 킹은 하트 옆에
   g.restore();
 
   const H = PAD + view.h + PAD_B, blinkOn = (now / 450 | 0) % 2 === 0;
