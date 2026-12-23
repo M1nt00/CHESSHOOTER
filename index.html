@@ -125,6 +125,11 @@ const UPS = [ // tip: 마우스를 올리면 카드 아래에 뜨는 설명 (무
   { name: "벼락", desc: "십자 4칸", max: 1, lv: 0, need: () => sky > 0, apply() { storm = true; }, tip: () => ["낙뢰가 상하좌우 4칸의 적에게도 피해 1을 줍니다"] },
   { name: "천벌", desc: "낙뢰", max: 1, lv: 0, need: () => sky > 0 && canCrit(), apply() { wrath = true; }, tip: () => ["치명타 발생 시 대상에게 낙뢰가 떨어집니다"] },
   { name: "급소", desc: "+25%", max: 1, lv: 0, need: () => crit > 0, apply() { weak = 0.25; }, tip: () => ["체력이 가득 찬 적에게 치명타 확률이 25% 증가합니다"] },
+  { name: "서리", desc: "+15%", max: 4, lv: 0, apply() { frost += 0.15; }, tip: () => ["적중 시 일정 확률로 행동을 20% 늦추는 서리를 부여합니다", `${Math.round(frost * 100)}% → ${Math.round(frost * 100) + 15}%`] },
+  { name: "냉기", desc: "서리 1", max: 3, lv: 0, apply() { auraT = auraMs(++aura); }, tip: () => ["일정 시간마다 반경 2칸의 적에게 서리를 부여합니다", aura ? `${sec(auraMs(aura))}초 → ${sec(auraMs(aura + 1))}초` : `${sec(auraMs(1))}초마다`] },
+  { name: "혹한", desc: "+2초", max: 2, lv: 0, need: () => frost > 0 || aura > 0, apply() { coldMs += 2000; }, tip: () => ["서리 지속시간이 증가합니다", `${sec(coldMs)}초 → ${sec(coldMs + 2000)}초`] },
+  { name: "빙결", desc: "1.5초", max: 1, lv: 0, need: () => frost > 0 || aura > 0, apply() { icy = true; }, tip: () => ["서리가 3번 쌓인 적이 1.5초 동안 얼어붙습니다"] },
+  { name: "파쇄", desc: "피해 2", max: 1, lv: 0, need: () => icy, apply() { crush = true; }, tip: () => ["언 적을 때리면 얼음이 깨지며 주변에도 피해와 서리를 줍니다"] },
   { name: "능력 대기", desc: "-10%", max: 3, lv: 0, apply() { const old = PROMO_CD; PROMO_CD = CD_BASE * (1 - 0.1 * this.lv); skillCd *= PROMO_CD / old; }, tip() { return ["특수 능력 대기시간이 감소합니다", `${10 * this.lv}% → ${10 * this.lv + 10}%`]; } },
   { name: "능력 지속", desc: "+0.5", max: 3, lv: 0, need: () => hero === "pawn", apply() { PROMO_MS += 500; }, tip: () => ["특수 능력 지속시간이 증가합니다", `${sec(PROMO_MS)}초 → ${sec(PROMO_MS + 500)}초`] },
 ];
@@ -142,6 +147,10 @@ let chain = 0, chainN = 2, volt = false; // 연쇄 번개: 맞힐 때 튈 확률
 let sky = 0, skyT = 0; // 낙뢰: 카드 장수, 다음 낙뢰까지 남은 시간
 let overload = false, storm = false, wrath = false; // 과부하, 벼락(낙뢰가 십자로 퍼진다), 천벌(치명타마다 낙뢰) 카드를 가졌는가
 let weak = 0;  // 급소: 체력이 가득 찬 상대에게 더해지는 치명타 확률
+let frost = 0, aura = 0, auraT = 0, coldMs = 6000, icy = false, crush = false; // 서리: 맞힐 때 묻을 확률 / 냉기 카드 장수, 다음 냉기까지 / 서리가 남는 시간 / 빙결, 파쇄 카드를 가졌는가
+let rimes = []; // 서리 연출 { x, y, t, burst: 얼음이 깨졌는가(아니면 냉기의 물결) }
+const auraMs = (lv) => 6000 - 1000 * lv; // 5초에서 3초까지
+const COLD_MAX = 3, COLD_SLOW = 0.2, ICE_MS = 1500, ICE_REST = 3000, ICE_BOSS = 3, RIME_MS = 420; // 쌓이는 서리 수, 하나마다 늘어나는 행동 간격, 어는 시간, 녹은 뒤 다시 얼지 않는 시간, 보스에게 서리가 다 쌓였을 때의 피해
 let arcs = [];  // 번개 줄기 { x0, y0, x1, y1, t, seed, sky: 위에서 떨어지는 낙뢰인가, arms: 벼락이 바닥을 타고 뻗는 방향들 } (칸 단위)
 const CHAIN_R = 3, SKY_R = 2, DAZE_MS = 750, ARC_MS = 260; // 번개가 튀는 거리와 낙뢰 반경(칸), 과부하 기절 시간, 번개가 보이는 시간
 const skyMs = (lv) => 9000 - 1000 * lv; // 8초에서 4초까지
@@ -200,7 +209,7 @@ function record(key, v) {
   try { localStorage.setItem(TALLY_KEY, JSON.stringify(tally)); } catch {}
   if (!was && mastered(m)) { unlock = { name: m.name, t: 3000 }; sfx("chime"); }
 }
-function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; beat = 0; finisher = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; [tempo, stalemate, gambit] = hero === "king" ? on : off; for (const u of UPS) u.lv = 0; }
+function resetUps() { [AMMO, FIRE_BASE, CD_BASE, POWER, RELOAD_BASE] = STATS[hero]; FIRE_MS = FIRE_BASE; PROMO_CD = CD_BASE; RELOAD_MS = RELOAD_BASE; RELOAD_SLOW = 4; MAX_HP = 3; leech = 0; crit = critDebt = triple = 0; beat = 0; finisher = splash = volt = overload = storm = wrath = false; weak = loot = chain = sky = 0; chainN = 2; frost = aura = 0; coldMs = 6000; icy = crush = false; hasShield = shield = false; PROMO_MS = 4000; const off = [false, false, false], on = MASTERY[hero].map(mastered); [crowned, under, rage] = hero === "pawn" ? on : off; [fork, smother, tour] = hero === "knight" ? on : off; [backrank, skewer, battery] = hero === "rook" ? on : off; [tempo, stalemate, gambit] = hero === "king" ? on : off; for (const u of UPS) u.lv = 0; }
 function choose(i) { const u = pick[i]; sfx("chime"); u.lv++; u.apply(); picked = true; chosen = { i, at: performance.now() }; } // 카드는 사라지는 연출이 끝난 뒤 치운다 (update)
 // 총알 아이콘 9x9, 왼쪽 위로 45도 기울었다. 둥근 구리 탄두(t 몸통, s 반짝임, T 그늘) + 광택 줄이 있는 황동 탄피(h b d) + 홈(r)과 바닥 테
 const BULLET = [
@@ -357,7 +366,7 @@ const GRAIL = ["....kkkkkkk...", "..kkdddddddkk.", ".kddmrRRrrmddk", ".kgrhRrrrr
                "...kghggggdk..", ".....kghdk....", "....kghhgdk...", ".....kghdk....", "....kkghdkk...", "..kkgghggddkk.", ".kghhggggggddk", "..kkkkkkkkkkk."];
 const GRAIL_COLS = { k: "#1a1218", g: "#f0c85a", h: "#fff2c0", d: "#aa6e32", r: "#e0485a", R: "#ffb0b8", m: "#a02c48" };
 // 보스 "거대한 손": BOSS_ROOM번 방. 평소에는 그림자만 플레이어를 따라다니고, 공격하느라 판에 닿아 있는 동안에만 맞는다
-const BOSS_ROOM = 10, BOSS_SIZE = 12, BOSS_HP = 34;
+const BOSS_ROOM = 10, BOSS_SIZE = 12, BOSS_HP = 45;
 const BOSS_HP_UP = 0.4; // 보스를 만날 때마다 처음 체력의 이만큼씩 더한다 (10번 방 1배, 20번 방 1.4배, 30번 방 1.8배)
 const BOSS_WAIT = 1600, BOSS_WAIT2 = 900; // 공격 사이의 틈 (2단계: 체력이 절반 이하)
 const SLAM_WARN = 750, FLICK_WARN = 550, warnMs = (b) => b.act === "flick" ? FLICK_WARN : SLAM_WARN; // 손의 예고: 내리치기, 튕기기
@@ -382,7 +391,7 @@ function sfx(n, rate = 1) {
   a.play().catch(() => {}); // 첫 입력 전에는 브라우저가 막는다
 }
 // 보스 "심연": 판 양옆 물에서 촉수가 올라와 한 줄을 내려친다. 촉수를 때리면 보스의 체력이 깎이고, 절반이 되면 판 위쪽 물에 눈(본체)이 떠올라 끝까지 남는다
-const DEEP_COLS = 8, DEEP_ROWS = 6, DEEP_HP = 40, TENT_REACH = 4;
+const DEEP_COLS = 8, DEEP_ROWS = 6, DEEP_HP = 52, TENT_REACH = 4;
 const TENT_AT = { rise: 0, idle: 320, wind: 600, slam: 1100, lie: 1210, slide: 1910, sink: 2630 }, TENT_FRAME = 40, TENT_HOLD = 900; // make-deep.js가 구운 장면들의 시각 (wind~slam이 예고 TELE_MS). slide는 누운 채 판 모서리를 넘어 물로 끌려 들어가기, sink는 다 들어간 때 (그 뒤의 선 채 가라앉는 장면은 쓰지 않는다). TENT_HOLD: 누운 채 더 머무는 시간
 const TENT_BEAT = 110, WATER = 18; // 한 묶음이 차례로 내려치는 간격(따다닥), 칸 위쪽에서 물결 가운데까지의 도트. 물은 판보다 낮고, 물결 앞쪽이 밑동 끝(21)을 덮는다
 const TENT_GAP = 1000, TENT_GAP_EYE = 1750, TENT_STAND = 290; // 한 묶음이 다 사라진 뒤 다음 묶음까지 쉬는 시간 (눈이 나오기 전 / 나온 뒤), 눈이 나온 뒤에만 젖히기 전에 더 서 있는 시간 (솟아서 내려치기까지 1.5초 = 장면 1210 + 290)
@@ -402,7 +411,7 @@ const tentCells = (t) => Array.from({ length: TENT_REACH }, (_, i) => [t.side > 
 const tentLying = (t) => t.a >= TENT_AT.lie && t.a < TENT_AT.sink;
 const tentShift = (t) => { const k = Math.max(0, Math.min(1, (t.a - TENT_AT.slide) / (TENT_AT.sink - TENT_AT.slide))); return 88 * k * k * (3 - 2 * k); }; // 물 쪽으로 끌려간 도트 수 (make-deep.js의 pulled와 같은 식)
 // 보스 "시계": 판 위쪽 밖에 떠 있는 회중시계와 장갑 두 손. 본체는 맞지 않고, 세로줄로 굴러오는 톱니를 쏘아 튕겨 보내야 체력이 깎인다
-const CLOCK_COLS = 10, CLOCK_ROWS = 8, CLOCK_HP = 30, CLOCK_VIEW = 12; // CLOCK_VIEW: 시계가 판 위로 다 보이게 이 방에서는 세로로 이만큼의 칸이 들어오게 한다
+const CLOCK_COLS = 10, CLOCK_ROWS = 8, CLOCK_HP = 40, CLOCK_VIEW = 12; // CLOCK_VIEW: 시계가 판 위로 다 보이게 이 방에서는 세로로 이만큼의 칸이 들어오게 한다
 const CLOCK_ORDER = ["gears", "cut", "gears", "slow"], CLOCK_FAST = 1.5; // 공격 순서, 2단계에서 톱니와 베기가 빨라지는 배수
 const GEAR = { ms: 200, hp: 1, dmg: 2, w: 12, h: 16, step: 1.37 }; // ms: 한 칸 구르는 시간, hp: 튕겨 내기까지 맞는 피해, dmg: 시계에 돌아가 주는 피해, step: 다음 장면까지 구른 도트
 const GEAR_WARN = 800, GEAR_LAG = 220, GEAR_REST = 2600, GEAR_FLY = 380, GEAR_REWIND = 700; // 세로줄 예고, 톱니마다 늦는 시간, 톱니를 보낸 뒤 다음 공격까지, 튕겨 날아가는 시간, 2단계에서 놓친 톱니가 되감기기 전의 예고
@@ -617,6 +626,9 @@ function stepGuard(dt) {
   guard = 0;
   skillCd = Math.max(0, (guardFree ? skillCd : PROMO_CD) - (tempo && guarded.size ? PROMO_CD / 2 : 0)); // 막기가 끝난 순간부터 대기시간을 센다
 }
+function hurtBody(n) { // 보스의 본체에 바로 피해를 준다 (어디에 닿았는지와 상관없이 단계가 넘어간다)
+  if (boss.kind === "clock") hurtClock(boss, n); else if (boss.kind === "deep") hurtDeep(boss, n); else hurtBoss(n);
+}
 function stepRipostes() {
   const all = ripostes; ripostes = [];
   for (const o of all) {
@@ -625,7 +637,7 @@ function stepRipostes() {
     const [x, y] = foe ? [o.x, o.y] : o.kind === "hand" ? [o.cx, o.cy] : [room.cols / 2 - 0.5, -1.5];
     const a = Math.atan2(y - p.y, x - p.x);
     let big = false;
-    if (!foe) { if (o.kind === "clock") hurtClock(o, RIPOSTE); else if (o.kind === "deep") hurtDeep(o, RIPOSTE); else hurtBoss(RIPOSTE); }
+    if (!foe) hurtBody(RIPOSTE);
     else { big = hurtFoe(o, RIPOSTE); if (!big && !o.strike) { o.kick = KICK_MS; o.kdir = [Math.sign(p.x - x), Math.sign(p.y - y)]; } }
     cuts.push({ x, y, a, big: true, t: 0, from: [p.x, p.y] });
     freeze = Math.max(freeze, big ? KILL_STOP : HIT_STOP);
@@ -1272,7 +1284,7 @@ function newRoom() {
   console.assert(waves.reduce((a, b) => a + b) === total, "웨이브 합이 적의 수와 다르다");
   Object.assign(p, { x: doorX(), y: room.rows - 1, fx: doorX(), fy: room.rows - 1, dx: 0, dy: 0, t: 1 });
   shield = hasShield; // 방마다 보호막이 다시 선다
-  foes = []; spawns = []; craters = []; open = cleared = false; doorIn = openT = 0; shot = null; queued = null; tracers = []; shells = []; balls = []; booms = []; boomT = 1e9; slide = null; ghostT = 0; blasts = []; leap = null; bolts = []; beams = []; pick = null; chosen = null; picked = false; pickWait = 0;
+  foes = []; spawns = []; craters = []; rimes = []; open = cleared = false; doorIn = openT = 0; shot = null; queued = null; tracers = []; shells = []; balls = []; booms = []; boomT = 1e9; slide = null; ghostT = 0; blasts = []; leap = null; bolts = []; beams = []; pick = null; chosen = null; picked = false; pickWait = 0;
   setGates(only);
   placeObstacles();
   grail = null; motes = [];
@@ -1600,15 +1612,21 @@ function hitCells(cells, sure, share = 1) { // 총알이 닿은 칸들의 적, �
     if (!f || f.drop > LAND) continue; // 공중에 떠 있는 적은 맞지 않는다
     const n = rollCrit(x, y, sure, f);
     if (n > 1) crits.at(-1).im = pic(f);
-    const died = hurtFoe(f, deal(n));
+    const ice = crush && f.ice > 0;
+    if (ice) thaw(f);
+    const died = hurtFoe(f, deal(n)) || ice && foes.includes(f) && hurtFoe(f, 2); // 파쇄: 깨진 적은 피해 2를 더 받는다
+    if (ice) iceBurst(f);
+    if (!died && Math.random() < frost) chill(f);
     if (died && rooky()) record("rkill", tally.rkill + 1);
     if (died && n > 1 && splash) spread(x, y);
     if (n > 1) smite({ o: f, x, y });
     chainFrom(x, y, f);
   }
   const bc = boss && cells.find(([x, y]) => bossAt(x, y));
-  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(deal(n)); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); } // 손은 한 번 쏠 때 한 번만 맞는다
-  for (const [o, x, y] of new Map(cells.map(([x, y]) => [deepAt(x, y), x, y]).filter((a) => a[0]).map((a) => [a[0], a])).values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, deal(n), n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
+  if (bc) { const n = rollCrit(...bc, sure, boss); hurtBoss(deal(n)); if (n > 1) smite({ o: boss, x: bc[0], y: bc[1] }); chainFrom(...bc, boss); if (Math.random() < frost) chill(boss); } // 손은 한 번 쏠 때 한 번만 맞는다
+  const parts = new Map(cells.map(([x, y]) => [deepAt(x, y), x, y]).filter((a) => a[0]).map((a) => [a[0], a]));
+  for (const [o, x, y] of parts.values()) if (deepAt(x, y) === o) { const n = rollCrit(x, y, sure, boss); hurtDeep(o, deal(n), n); if (n > 1) smite({ o: boss, part: o, x, y }); chainFrom(x, y, o.gear ? o : boss); } // 심연의 눈과 촉수, 시계의 톱니는 한 번 쏠 때 저마다 한 번만 맞는다
+  if (parts.size && Math.random() < frost) chill(boss); // 톱니를 맞혀도 시계에 서리가 묻는다
   for (const [x, y] of cells) { // 상자는 맞으면 깜빡이고, 다 맞으면 부서져 길이 열린다
     const o = blocked(x, y);
     if (!o || !o.hp) continue;
@@ -1625,8 +1643,38 @@ function targetsNear(x, y, r, skip) { // (x, y)에서 r칸 안의 맞힐 수 있
 function zap({ o, part, x, y }, n, daze = overload ? DAZE_MS : 0) { // 번개, 낙뢰, 등장 충격파, 도약이 때린다. daze: 기절 시간. 적이 죽었으면 true
   if (o === boss) { if (part) hurtDeep(part, n); else hurtBoss(n); return false; }
   if (hurtFoe(o, n)) return true;
-  if (daze && !(o.stun > daze)) { const w = Math.max(0, o.wait - Math.max(0, o.stun || 0)); o.tele = o.volley = null; stun(o, daze); o.wait += w; } // 과부하와 등장 충격파: 하려던 공격이 끊기고, 다음 수를 기다리던 시간은 기절이 풀린 뒤 이어진다
+  if (daze) dazeFoe(o, daze);
   return false;
+}
+function dazeFoe(o, ms) { // 하려던 공격이 끊기고, 다음 수를 기다리던 시간은 기절이 풀린 뒤 이어진다. 이미 더 길게 기절해 있으면 그대로 둔다
+  if (o.stun > ms) return;
+  const w = Math.max(0, o.wait - Math.max(0, o.stun || 0));
+  o.tele = o.volley = null; stun(o, ms); o.wait += w;
+}
+function chill(o) { // 서리 하나를 묻힌다. 다 쌓이면 빙결 카드가 적은 얼리고, 얼지 않는 보스는 피해를 준다
+  if (o.ice > 0 || o === boss && (o.state === "dying" || o.state === "gone")) return;
+  o.cold = Math.min(COLD_MAX, (o.cold || 0) + 1); o.coldT = coldMs;
+  if (o.cold < COLD_MAX || !icy || o.iceRest > 0) return;
+  o.cold = 0; sfx("snap");
+  if (o === boss) { tremor = 100; return hurtBody(ICE_BOSS); }
+  o.ice = ICE_MS; dazeFoe(o, ICE_MS);
+}
+function thaw(f) { // 얼음이 깨져 바로 풀린다. 더 긴 기절에 걸려 있으면 그 기절은 남는다
+  const left = f.ice; f.ice = 0; f.iceRest = ICE_REST;
+  if (f.stun <= left) { f.wait -= f.stun; f.stun = 0; }
+}
+function iceBurst({ x, y }) { // 파쇄: 주변 8칸에 피해 1과 서리 1. 직접 때린 것이 아니라 옆의 얼음은 깨지지 않는다
+  rimes.push({ x, y, t: 0, burst: true }); tremor = 90; sfx("shatter");
+  for (const c of targetsNear(x, y, 1)) if ((c.x !== x || c.y !== y) && (c.o === boss || foes.includes(c.o)) && !zap(c, 1, 0)) chill(c.o);
+}
+function auraPulse() { // 냉기: 반경 안의 상대 모두에게 서리 1. 보스는 한 번만
+  rimes.push({ x: p.x, y: p.y, t: 0 });
+  for (const o of new Set(targetsNear(p.x, p.y, SKY_R).map((c) => c.o))) chill(o);
+}
+function stepCold(o, dt) { // 묻은 서리와 얼음의 시간
+  if (o.cold && (o.coldT -= dt) <= 0) o.cold = 0;
+  if (!(o.ice > 0)) o.iceRest -= dt;
+  else if ((o.ice -= dt) <= 0) o.iceRest = ICE_REST;
 }
 function chainFrom(x, y, skip) { // 연쇄 번개: 맞은 자리에서 가까운 상대에게 튄다. 튄 번개는 다시 튀지 않는다
   if (Math.random() >= chain) return;
@@ -1728,7 +1776,8 @@ function lunge(f) {
 // 적 하나의 시간 진행: 덮치는 중 → 예고 중 → 다음 수 기다리기
 function foeUpdate(f, dt) {
   if (f.held) return; // 캐슬링에 끌려가는 중
-  const quick = f.elite ? dt * FURY.speed : dt; // 정예는 움직이고 쏘고 부르는 간격이 짧다. 공격 예고와 기절 시간은 그대로다
+  stepCold(f, dt);
+  const quick = (f.elite ? dt * FURY.speed : dt) / (1 + COLD_SLOW * (f.cold || 0)); // 서리는 간격만 늘린다. 정예는 움직이고 쏘고 부르는 간격이 짧다. 공격 예고와 기절 시간은 그대로다
   f.stun -= dt; f.rest -= quick; f.kick -= dt; f.slash -= dt;
   if (f.volley) return queenVolley(f, dt); // 연쇄 사격 중에는 제자리에서 쏘기만 한다
   if (f.kind === "king") swordTurn(f, dt);
@@ -2247,6 +2296,11 @@ const UP_ICONS = [ // UPS와 같은 순서. 카드 안 18x14 자리에 그린다
   (x, y) => { [[1, 5], [13, 5]].forEach(([i, j]) => { g.fillStyle = "#28409a"; g.fillRect(x + i - 1, y + j, 5, 5); g.fillStyle = "#8cd4ff"; g.fillRect(x + i, y + j + 1, 3, 3); }); dots(BOLT, x + 4, y + 1, ARC_ICON); }, // 벼락: 양옆 칸까지 번지는 번개
   (x, y) => { dots(BOLT, x, y, ARC_ICON); dots(SKULL, x + 9, y + 7, { "#": "#f0c85a" }); }, // 천벌: 해골에 떨어지는 번개
   (x, y) => { dots(HEART, x + 4, y + 3, { ...HEART_COLS, k: "#1a1218" }); g.fillStyle = "#f0c85a"; for (const i of [0, 1]) for (const j of [0, 1]) { g.fillRect(x + 1 + i * 12, y + j * 13, 4, 1); g.fillRect(x + 1 + i * 15, y + j * 10, 1, 4); } }, // 급소: 조준된 가득 찬 하트
+  (x, y) => dots(SNOW, x + 3, y + 1, SNOW_COLS), // 서리: 눈송이
+  (x, y) => dots(RIPPLE, x + 3, y + 1, { o: "#4f8fe0", r: "#a8e0ff", W: "#ffffff" }), // 냉기: 퍼지는 서리 물결
+  (x, y) => { dots(SNOW, x, y + 1, SNOW_COLS); dots(PLUS, x + 12, y + 5, { "#": "#f0c85a" }); }, // 혹한: 눈송이 + 더하기
+  (x, y) => { for (const [c, i, j, w, h] of [["#28409a", 2, 0, 14, 14], ["#4f8fe0", 3, 1, 12, 12], ["#8cd4ff", 3, 1, 12, 4], ["#a8e0ff", 3, 1, 1, 12], ["#cfe8ff", 3, 1, 12, 1]]) { g.fillStyle = c; g.fillRect(x + i, y + j, w, h); } g.fillStyle = "#ffffff"; for (let i = 0; i < 5; i++) { g.fillRect(x + 5 + i, y + 10 - i, 1, 1); if (i < 3) g.fillRect(x + 9 + i, y + 11 - i, 1, 1); } }, // 빙결: 얼음 덩이
+  (x, y) => { dots(BURST, x + 3, y + 1, { "#": "#6cc4ff", W: "#ffffff", w: "#a8e0ff" }); for (const [i, j] of [[1, 2], [14, 1], [0, 10], [15, 11]]) { g.fillStyle = "#28409a"; g.fillRect(x + i - 1, y + j - 1, 4, 4); g.fillStyle = "#cfe8ff"; g.fillRect(x + i, y + j, 2, 2); } }, // 파쇄: 터지는 얼음 조각
   (x, y) => { dots(BOLT, x, y + 1, { o: "#aa6e32", "#": "#f0c85a" }); dots(["..#..", "..#..", "#.#.#", ".###.", "..#.."], x + 12, y + 5, { "#": "#f0c85a" }); }, // 번개 + 아래 화살표: 대기가 준다
   (x, y) => { dots(BOLT, x, y + 1, { o: "#aa6e32", "#": "#f0c85a" }); dots(PLUS, x + 12, y + 5, { "#": "#f0c85a" }); },
 ];
@@ -2257,6 +2311,7 @@ function web(x, y, [from, ...to]) { // 첫 점에서 나머지 점들로 이어�
 }
 const SHIELD = ["ooooooooo", "obbbwbbbo", "obbbwbbbo", "obbbwbbbo", "owwwwwwwo", "obbbwbbbo", ".obbwbbo.", ".obbwbbo.", "..obwbo..", "...obo...", "....o...."];
 const SCOPE = [".....#.....", "...rr#rr...", "..r..#..r..", ".r.......r.", ".r...W...r.", "###.WWW.###", ".r...W...r.", ".r.......r.", "..r..#..r..", "...rr#rr...", ".....#....."];
+const SNOW = [".....#.....", "..#..#..#..", ".##..#..##.", "...#.#.#...", "....#W#....", "####WWW####", "....#W#....", "...#.#.#...", ".##..#..##.", "..#..#..#..", ".....#....."], SNOW_COLS = { "#": "#8cd4ff", W: "#ffffff" };
 const SPARK = ["...#...", "...#...", "..#W#..", "##WWW##", "..#W#..", "...#...", "...#..."];
 const RIPPLE = ["ooo.ooo.ooo", "o.........o", "o..r...r..o", "....r.r....", "o....W....o", "o.r.WWW.r.o", "o....W....o", "....r.r....", "o..r...r..o", "o.........o", "ooo.ooo.ooo"];
 const BURST = [".....#.....", ".....#.....", "..w..#..w..", "...w###w...", "...##W##...", "####WWW####", "...##W##...", "...w###w...", "..w..#..w..", ".....#.....", ".....#....."];
@@ -2528,6 +2583,39 @@ function drawStorm(a) { // 벼락: 떨어진 칸에서 전기가 바닥을 타�
     if (k > 0.8) continue;
     wire(pts, 3, ARC_COLS[0]); wire(pts, 1, k < 0.45 ? ARC_COLS[2] : ARC_COLS[1]);
   }
+}
+function look(f) { // 서리가 쌓인 만큼 푸르게 물든 적의 그림
+  const im = pic(f), k = f.ice > 0 ? 0.25 : [0, 0.2, 0.35, 0.5][f.cold || 0];
+  return k ? Object.assign(blueOf(im, k), { pad: im.pad }) : im;
+}
+function drawIce(f, cx, cy) { // 언 적을 감싼 얼음 덩이. 녹기 직전에 떨린다. 얼지 않았으면 쌓인 서리만큼 발치에 결정이 돋는다
+  const x = Math.round(cx * T) + (f.ice > 0 && f.ice < 350 && (f.ice / 40 | 0) % 2 ? 1 : 0), y = Math.round(cy * T) - LIFT;
+  if (!(f.ice > 0)) {
+    for (let i = 0; i < (f.cold || 0); i++) { const a = x + [1, 12, 6][i], h = i === 2 ? 3 : 4; g.fillStyle = "#28409a"; g.fillRect(a - 1, y + 16 - h, 4, h + 1); g.fillStyle = "#a8e0ff"; g.fillRect(a, y + 16 - h, 2, h); g.fillStyle = "#ffffff"; g.fillRect(a, y + 16 - h, 1, 2); }
+    return;
+  }
+  g.fillStyle = "rgba(140, 212, 255, 0.34)"; g.fillRect(x, y - 1, 16, 18);
+  g.fillStyle = "#28409a"; for (const [a, b, w, h] of [[1, -2, 14, 1], [-1, 0, 1, 16], [16, 0, 1, 16], [0, 17, 16, 1], [0, -1, 1, 1], [15, -1, 1, 1]]) g.fillRect(x + a, y + b, w, h);
+  g.fillStyle = "#a8e0ff"; for (const [a, b, w, h] of [[1, -1, 14, 1], [0, 0, 1, 16], [12, 12, 3, 1], [10, 14, 5, 1]]) g.fillRect(x + a, y + b, w, h);
+  g.fillStyle = "#ffffff"; for (let i = 0; i < 5; i++) { g.fillRect(x + 2 + i, y + 6 - i, 1, 1); if (i < 3) g.fillRect(x + 2 + i, y + 9 - i, 1, 1); } // 비스듬한 광택
+}
+function drawRime(r) { // 냉기: 네모난 서리 물결이 반경 끝까지 번진다. 파쇄: 얼음 조각이 주변 칸으로 튄다
+  const k = r.t / RIME_MS, cx = r.x * T + 8, cy = r.y * T + 8, out = 1 - (1 - k) ** 2;
+  if (r.burst) {
+    for (let i = 0; i < 18; i++) {
+      const a = i * 0.349 + hash(i, 7), d = 5 + 20 * out * (0.45 + hash(i, 8) * 0.55), n = k < 0.4 ? 3 : k < 0.75 ? 2 : 1, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d);
+      g.fillStyle = "#28409a"; g.fillRect(x - 1, y - 1, n + 2, n + 2); g.fillStyle = i % 3 ? "#a8e0ff" : "#ffffff"; g.fillRect(x, y, n, n);
+    }
+    return;
+  }
+  const h = Math.round(8 + SKY_R * T * out);
+  g.globalAlpha = Math.min(1, (1 - k) * 2);
+  for (let i = -h; i <= h; i += 2) for (const [x, y] of [[i, -h], [i, h], [-h, i], [h, i]]) {
+    const v = hash(i, x === i ? y : x + 0.5);
+    if (v < 0.25) continue;
+    g.fillStyle = v > 0.8 ? "#ffffff" : v > 0.5 ? "#a8e0ff" : "#4f8fe0"; g.fillRect(cx + x - 1, cy + y - 1, 2, v > 0.65 ? 3 : 2);
+  }
+  g.globalAlpha = 1;
 }
 function drawArc(a) { // 번개: 45ms마다 다르게 꺾이고, 꺼질 때는 심부터 사라져 가늘어진다. 낙뢰는 화면 위에서 떨어지고 곁가지와 바닥의 빛이 있다
   const k = a.t / ARC_MS, beat = a.seed + (a.t / 45 | 0), x1 = a.x1 * T + 8, y1 = a.y1 * T + (a.sky ? 13 : 6), x0 = a.sky ? x1 + Math.round(hash(a.seed, 1) * 24 - 12) : a.x0 * T + 8, y0 = a.sky ? y1 - 130 : a.y0 * T + 6;
@@ -2808,6 +2896,8 @@ function update(dt) {
   for (const c of crits) c.t += dt;
   crits = crits.filter((c) => c.t < CRIT_MS);
   for (const a of arcs) a.t += dt;
+  for (const r of rimes) r.t += dt;
+  rimes = rimes.filter((r) => r.t < RIME_MS);
   arcs = arcs.filter((a) => a.t < ARC_MS);
   if (mode === "title") titleUpdate(dt);
   if (pick && chosen && performance.now() - chosen.at >= pickOut()) { pick = null; chosen = null; }
@@ -2888,6 +2978,8 @@ function update(dt) {
   }
   if (alive && !kingly() && ammo <= 0 && reload <= 0 && !shells.length && !balls.some((b) => !b.echo)) { reload = RELOAD_MS; sfx("reload"); } // 마지막 한 발이 닿으면 바로 장전한다. 그 한 발로 적을 잡아 전리품으로 채웠으면 이어서 쏜다
   if (alive && sky && (skyT -= dt) <= 0) { skyT = skyMs(sky); skyStrike(); }
+  if (alive && aura && (auraT -= dt) <= 0) { auraT = auraMs(aura); auraPulse(); }
+  if (boss) stepCold(boss, dt);
 
   for (const f of [...foes]) foeUpdate(f, dt);
   if (boss) bossUpdate(dt);
@@ -3048,6 +3140,7 @@ function frame(now) {
   }
   if (promo > 0 && burst && promoAge - SQUASH_MS < BURST_MS) drawBurst((promoAge - SQUASH_MS) / BURST_MS, burst);
   for (const b of blasts) drawBurst(b.t, b, b.size);
+  for (const r of rimes) if (!r.burst) drawRime(r);
   for (const c of crits) if (c.wave) drawWave(c);
   if (knightly() && mode === "play" && dead <= 0 && !(p.drop > 0) && !leap) { // 겨눈 칸: 네 모서리의 금빛 꺾쇠
     const x = (p.x + aim[0]) * T, y = (p.y + aim[1]) * T;
@@ -3234,20 +3327,20 @@ function frame(now) {
       const k = (f.kick / KICK_MS) ** 2 * (f.kind === "queen" ? QUEEN_KICK : 1), [dx, dy] = f.kdir;
       const bx = f.x - dx * k * KICK_BACK, by = f.y - dy * k * KICK_BACK, bladed = f.kind === "king";
       if (bladed) drawSword(f, bx, by, "back");
-      drawPiece(pic(f), { dx: -dx, dy: -dy }, bx, by, k, f.hurt > 0 && (f.hurt / 60 | 0) % 2 ? 0.25 : 1, true);
+      drawPiece(look(f), { dx: -dx, dy: -dy }, bx, by, k, f.hurt > 0 && (f.hurt / 60 | 0) % 2 ? 0.25 : 1, true);
       return bladed && drawSword(f, bx, by, "front");
     }
     if (!a && f.kind === "king") { // 킹은 검을 든다: 위쪽으로 든 검은 킹 뒤에, 아래쪽은 앞에
       const kx = f.t >= BLINK ? f.x : f.fx, ky = f.t >= BLINK ? f.y : f.fy;
-      drawSword(f, kx, ky, "back"); drawUnit(pic(f), f); return drawSword(f, kx, ky, "front");
+      drawSword(f, kx, ky, "back"); drawUnit(look(f), f); return drawSword(f, kx, ky, "front");
     }
-    if (!a) return drawUnit(pic(f), f); // 예고 중에는 똑바로 서 있다
+    if (!a) return drawUnit(look(f), f); // 예고 중에는 똑바로 서 있다
     // 덮칠 때는 이동과 같은 블링크다: 제자리에 잔상을 남기고 플레이어 칸에 기운 채 나타나 바로 선다
     f.dx = a.x - f.x; f.dy = a.y - f.y;
     const k = lunge(f), lean = f.kind === "rook" ? k / RAM_REACH : (1 - a.t) ** 2, fade = (1 - a.t) ** 2; // 룩은 부딪히는 순간 가장 많이 기운다
     const [ox, oy] = a.from || [f.x, f.y], n = Math.abs(f.x - ox) + Math.abs(f.y - oy); // 룩은 달려온 줄 전체에 잔상이 남는다
-    for (let i = 0; i <= n; i++) drawPiece(pic(f), f, ox + Math.sign(f.x - ox) * i, oy + Math.sign(f.y - oy) * i, 1, (n ? 0.2 + 0.3 * i / n : 0.5) * fade, false);
-    drawPiece(pic(f), f, f.x + f.dx * k, f.y + f.dy * k, lean, 1, true);
+    for (let i = 0; i <= n; i++) drawPiece(look(f), f, ox + Math.sign(f.x - ox) * i, oy + Math.sign(f.y - oy) * i, 1, (n ? 0.2 + 0.3 * i / n : 0.5) * fade, false);
+    drawPiece(look(f), f, f.x + f.dx * k, f.y + f.dy * k, lean, 1, true);
   };
   for (const u of [...foes.filter((f) => !f.strike), ...(boss && boss.gears || []), p].sort((a, b) => a.y - b.y)) u === p ? drawP() : u.gear ? drawGear(u) : drawF(u);
   foes.filter((f) => f.strike).forEach(drawF);
@@ -3326,6 +3419,7 @@ function frame(now) {
   booms.forEach(drawBoom);
   balls.forEach(drawBall);
   for (const a of arcs) if (!a.arms) drawArc(a);
+  for (const r of rimes) if (r.burst) drawRime(r);
   for (const c of crits) {
     const cx = c.x * T + T / 2, cy = c.y * T + T / 2 - LIFT;
     if (c.im && c.t < critStop(c.big) + 30) drawPiece(whiteOf(c.im), { dx: 0, dy: 0 }, c.x, c.y, 0, 1, false); // 맞은 적이 하얗게 번쩍인다. 이 한 방에 죽었어도 멈칫하는 동안은 보인다
@@ -3338,12 +3432,13 @@ function frame(now) {
     const fx = f.strike ? f.x + (f.strike.x - f.x) * k : moved ? f.x : f.fx;
     const fy = f.strike ? f.y + (f.strike.y - f.y) * k : moved ? f.y : f.fy;
     const up = ((f.kind === "pawn" ? 0 : 1) + (f.elite ? 4 : 0)) / T;
+    drawIce(f, fx, fy);
     overhead(fx, fy - up, f.hp, f.max); // 룩과 나이트는 칸을 꽉 채우는 키라 하트를 1px 올린다
     if (f.stun > 0) { // 기절 중: 하트 위에 남은 시간 막대가 오른쪽부터 줄어든다
       const left = Math.min(room.cols * T - 12, Math.max(0, Math.round(fx * T + T / 2 - 6)));
       const top = Math.round((fy - up) * T - LIFT - 4) - 4;
       g.fillStyle = "#1a1218"; g.fillRect(left, top, 12, 3);
-      g.fillStyle = "#ffe9a0"; g.fillRect(left + 1, top + 1, Math.ceil(10 * f.stun / f.stunMax), 1);
+      g.fillStyle = f.ice > 0 ? "#a8e0ff" : "#ffe9a0"; g.fillRect(left + 1, top + 1, Math.ceil(10 * f.stun / f.stunMax), 1);
     }
   }
   if (reload > 0 && dead <= 0) { // 장전 중: 머리 위에 글자. 점이 하나씩 늘어난다
@@ -3440,6 +3535,7 @@ function frame(now) {
     g.fillStyle = "rgba(26, 18, 24, 0.4)";
     for (let k = 1, by = Math.ceil(b.max / 40); k * by < b.max; k++) g.fillRect(x + Math.round(w * k * by / b.max), y + 1, 1, h - 1); // 눈금: 체력 1마다, 40이 넘으면 2나 3마다
     g.fillStyle = "#f0c85a"; g.fillRect(x + (w >> 1), y - 2, 1, 2); g.fillRect(x + (w >> 1), y + h, 1, 2); // 절반 표시
+    if (icy) for (let i = 0; i < (b.cold || 0); i++) dots([".o.", "oWo", ".o."], x + i * 5, y + h + 3, { o: "#a8e0ff", W: "#ffffff" }); // 보스에게 쌓인 서리
   }
   const hud = PAD + view.h; // 판 아래 여백의 위쪽 끝
   const HW = Math.min(view.w, VIEW * T); // 하트·총알·방 번호는 화면 아래 가운데, 이 폭의 묶음 안에 둔다

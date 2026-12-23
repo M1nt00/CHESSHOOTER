@@ -71,7 +71,7 @@
 **수치 바꾸기**: 맨 위 상수만 고친다. `docs/DESIGN.md`의 같은 수치도 고친다.
 
 **강화 카드 추가**
-1. `UPS`에 `{ name, desc, max, lv: 0, apply(), tip() }` 한 줄. 조건이 있는 카드는 `need()`를 더하면 참일 때만 뽑힌다 (치명타 빌드는 `canCrit`). 총알이 칸에 닿으면 `hitCells(칸들, 확정 치명타, 피해 비율)`가 치명타·연쇄·파급까지 처리한다(폰, 프로모션, 유탄 공통). 피해는 `hurtFoe`를 거친다 (처치, 흡혈 포함). 총이 아닌 피해는 `targetsNear`(보스까지 가까운 순)로 고르고 `zap`으로 준다(`chainFrom`, `skyStrike`, `smite`, `promoBurst`가 이렇게 한다. 세 번째 값이 참이면 과부하 없이도 기절시킨다). 치명타를 굴릴 때는 `rollCrit`에 맞는 상대를 넘기고, 2 이상이면 `smite`(천벌)를 부른다. 처치 뒤 효과는 `spread`처럼 그 결과를 보고 붙인다. 이름은 카드 폭(68도트) 안에 들어가야 한다
+1. `UPS`에 `{ name, desc, max, lv: 0, apply(), tip() }` 한 줄. 조건이 있는 카드는 `need()`를 더하면 참일 때만 뽑힌다 (치명타 빌드는 `canCrit`). 총알이 칸에 닿으면 `hitCells(칸들, 확정 치명타, 피해 비율)`가 치명타·연쇄·파급까지 처리한다(폰, 프로모션, 유탄 공통). 피해는 `hurtFoe`를 거친다 (처치, 흡혈 포함). 총이 아닌 피해는 `targetsNear`(보스까지 가까운 순)로 고르고 `zap`으로 준다(`chainFrom`, `skyStrike`, `smite`, `promoBurst`가 이렇게 한다. 세 번째 값이 참이면 과부하 없이도 기절시킨다). 치명타를 굴릴 때는 `rollCrit`에 맞는 상대를 넘기고, 2 이상이면 `smite`(천벌)를 부른다. 처치 뒤 효과는 `spread`처럼 그 결과를 보고 붙인다. **서리**: `chill(상대)`이 하나 묻히고 다 쌓이면 얼리거나(`dazeFoe`) 보스를 때린다(`hurtBody`). 시간은 `stepCold`, 깨기는 `hitCells` 안의 `thaw` → `iceBurst`, 냉기는 `auraPulse`. 적의 `cold`/`coldT`(쌓인 수, 남은 시간), `ice`(언 시간), `iceRest`(다시 얼지 않는 시간). 그림은 `look`(물든 적), `drawIce`, `drawRime`(`rimes`). 이름은 카드 폭(68도트) 안에 들어가야 한다
 2. **`UP_ICONS`의 같은 순서 자리에 아이콘 함수** (빠뜨리면 뒤 카드의 아이콘이 밀린다. 수가 다르면 콘솔에 경고가 뜬다)
 3. 값을 담는 변수는 `reset()`보다 위에 선언하고, `resetUps()`에서 초기화
 4. `docs/DESIGN.md` 7절의 표
